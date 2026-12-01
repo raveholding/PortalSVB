@@ -2,7 +2,7 @@
   "name": "Vincular Business · Portal y soporte",
   "short_name": "Vincular",
   "description": "Portal de clientes, soporte y gestión de Vincular Business.",
-  "id": "/SistemaIntegralSVB/",
+  "id": "/PortalSVB/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

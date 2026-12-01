@@ -1479,7 +1479,7 @@ function realState({ ownerName, ownerEmail }) {
   const s = blankState({ company: "Vincular Business", cuit: "", ownerName, ownerEmail });
   s.settings.heartbeatSec = 60;
   s.settings.simulate = false;
-  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://raveholding.github.io/SistemaIntegralSVB/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
+  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://raveholding.github.io/PortalSVB/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
   s.sites = [{ id: "site1", name: "Sitio corporativo", domain: "raveholding.github.io", provider: "GitHub Pages" }];
   const at = nowISO();
   const C = (id, o) => __spreadValues({ id, taxId: "", city: "Salta", status: "active", ownerId: "u1", createdAt: at }, o);
@@ -1492,7 +1492,7 @@ function realState({ ownerName, ownerEmail }) {
   ];
   const R = (id, clientId, name, publicName, kind, endpoint, region = "github-pages") => ({ id, clientId, name, publicName, kind, endpoint, region, base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0, check: "http" });
   s.resources = [
-    R("r-svb", null, "sistema-integral-svb", "Sistema Integral SVB", "website", "https://raveholding.github.io/SistemaIntegralSVB/"),
+    R("r-svb", null, "sistema-integral-svb", "Sistema Integral SVB", "website", "https://raveholding.github.io/PortalSVB/"),
     R("r-mt-web", "c-medicinalterps", "medicinalterps-web", "Sitio y panel", "website", "https://raveholding.github.io/Medicinal-Terps/"),
     R("r-mt-db", "c-medicinalterps", "medicinalterps-supabase", "Base de datos en la nube", "supabase_project", "https://yhxeznyqkfmczpkjwgep.supabase.co", "sa-east-1"),
     R("r-cm-web", "c-cannabismatica", "cannabismatica-web", "Sitio y panel", "website", "https://raveholding.github.io/Cannabismatica/"),
