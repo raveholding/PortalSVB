@@ -169,7 +169,7 @@ function loadState() {
     } catch { /* JSON inválido */ }
     try { localStorage.setItem(APP_KEY + "_dañado_" + Date.now(), raw); } catch { }   // se conserva una copia
   }
-  S = seedState();
+  S = realState({ ownerName: "Vincular Business", ownerEmail: "vincularbusiness@gmail.com" });
   // primer evento de la cadena
   audit("SYSTEM_INIT", "system", null, null, { company: S.settings.company });
   try { saveNow(); } catch { /* sin almacenamiento: funciona en memoria */ }

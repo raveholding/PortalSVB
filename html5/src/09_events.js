@@ -22,6 +22,10 @@ const A = {
       S = blankState(d); if (d.pin) S.users[0].pinHash = pinHash("u1", d.pin);
       audit("SYSTEM_INIT", "system", null, null, { company: S.settings.company, fresh: true }); saveNow(); startMonitor(); location.hash = "";
       return "Listo: sistema vacío para " + S.settings.company + ". Ingresá con tu usuario."; } }),
+  "portal-reiniciar": async () => { if (!(await ask("Se borran los datos de este navegador y el portal vuelve a empezar con Vincular Business como dueño y sus clientes actuales. Exportá un respaldo antes si cargaste algo.", { title: "Reiniciar portal", ok: "Reiniciar", danger: true }))) return;
+    try { Files.clear().catch(() => { }); } catch { } UI.sale = null; UI.search = "";
+    S = realState({ ownerName: "Vincular Business", ownerEmail: "vincularbusiness@gmail.com" });
+    audit("SYSTEM_INIT", "system", null, null, { company: S.settings.company, reset: true }); saveNow(); startMonitor(); location.hash = ""; render(); toast("Portal reiniciado: ingresá como Vincular Business"); },
   logout: () => { audit("LOGOUT", "users", currentUser()?.id, null, null); S.session.userId = null; UI.notifOpen = false; saveNow(); render(); },
   menu: () => $("#side")?.classList.toggle("open"),
   notif: () => { UI.notifOpen = !UI.notifOpen; render(); },

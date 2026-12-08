@@ -13,6 +13,7 @@ function viewLogin() {
     <p class="muted" style="margin-bottom:18px">Elegí un perfil para ingresar. Cada rol ve sólo los módulos y datos que su permiso habilita (RBAC).</p>
     <div class="eyebrow" style="margin-bottom:10px">Equipo interno</div><div class="users">${staff.map(ucard).join("")}</div>
     ${clients.length ? `<div class="eyebrow" style="margin:22px 0 10px">Portal de clientes</div><div class="users">${clients.map(ucard).join("")}</div>` : ""}
+    <div style="margin-top:22px">${btn("Reiniciar portal (dueño: Vincular Business)", "portal-reiniciar", { sm: true, tone: "ghost" })}</div>
     <p class="xs subtle" style="margin-top:24px">Los datos se guardan en este navegador. Exportá un respaldo seguido desde Ajustes. Desarrollado por ${DEV.name} · WhatsApp ${DEV.wa} · ${DEV.email}</p>
   </div></div></div>`;
 }
@@ -171,6 +172,9 @@ function clientForm(c = {}) {
     ${field("Rubro", `<input class="in" name="industry" value="${esc(c.industry)}">`)}
     ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}
     ${field("Sitio / sistema (URL)", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
+    ${field("Sistema contratado", `<input class="in" name="systemName" placeholder="Ej.: Sistema VB Pro" value="${esc(c.systemName)}">`)}
+    ${field("Fecha de alta del sistema", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
+    ${field("Fecha de entrega", `<input class="in" name="entregaDate" type="date" value="${esc(c.entregaDate)}">`)}
     ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), c.status ?? "lead")}</select>`)}
     ${field("Responsable", `<select class="in" name="ownerId">${opts(S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name]), c.ownerId ?? currentUser().id)}</select>`)}
     ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.notes)}</textarea>`, "", "full")}
@@ -186,6 +190,9 @@ function clientModal(id) {
     <div class="row between mb">${mapPill(CLIENT_STATUS, c.status)}<div class="row">${btn("Ficha", "client-ficha", { sm: true, data: { id } })}${btn("Contrato", "client-contrato", { sm: true, data: { id } })}${can("crm.write") ? btn("Editar datos", "client-edit", { sm: true, data: { id } }) : ""}</div></div>
     <div class="fgrid small muted mb"><div>Razón social<div style="color:var(--fg)">${esc(c.legalName)}</div></div><div>CUIT / IVA<div style="color:var(--fg)">${esc(c.taxId || "—")} · ${esc(c.taxCondition)}</div></div>
       <div style="margin-top:10px">Contacto<div style="color:var(--fg)">${esc(c.email || "—")} · ${esc(c.phone || "—")}</div></div><div style="margin-top:10px">Responsable<div style="color:var(--fg)">${esc(userName(c.ownerId))}</div></div>
+      ${c.systemName ? `<div style="margin-top:10px">Sistema contratado<div style="color:var(--fg)">${esc(c.systemName)}</div></div>` : ""}
+      ${c.altaDate ? `<div style="margin-top:10px">Alta del sistema<div style="color:var(--fg)">${fmt.date(c.altaDate)}</div></div>` : ""}
+      ${c.entregaDate ? `<div style="margin-top:10px">Entrega<div style="color:var(--fg)">${fmt.date(c.entregaDate)}</div></div>` : ""}
       ${c.address ? `<div style="margin-top:10px">Dirección<div style="color:var(--fg)">${esc(c.address)}</div></div>` : ""}
       ${c.web ? `<div style="margin-top:10px">Sistema / sitio<div><a href="${esc(c.web)}" target="_blank" rel="noopener">${esc(c.web.replace(/^https?:\/\//, ""))}</a></div></div>` : ""}
       ${c.phone ? `<div style="margin-top:10px">WhatsApp<div><a target="_blank" rel="noopener" href="https://wa.me/549${esc(c.phone.replace(/\D/g, "").replace(/^0/, ""))}">Escribir por WhatsApp</a></div></div>` : ""}

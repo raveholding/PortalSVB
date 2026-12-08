@@ -24,8 +24,10 @@ const LOCAL_FIELDS = { resources: ["lastBeat", "fails"] };
 const colRef = (c) => "svbd_" + c;
 const STAFF_SET = new Set(["owner", "partner", "admin", "employee", "seller", "technician"]);
 
+/* Modo local (sin nube): se activa con ?local en la dirección y queda guardado en este navegador; ?nube lo desactiva. */
+const LOCAL_MODE = (() => { try { const q = location.search + location.hash; if (/[?&#]nube\b/.test(q)) localStorage.removeItem("svb_local"); else if (/[?&#]local\b/.test(q)) localStorage.setItem("svb_local", "1"); return localStorage.getItem("svb_local") === "1"; } catch { return /[?&#]local\b/.test(location.search + location.hash); } })();
 const Cloud = {
-  on: true, fb: null, app: null, auth: null, db: null,
+  on: !LOCAL_MODE, fb: null, app: null, auth: null, db: null,
   user: null, email: "", member: null, role: null, cid: null, superadmin: false,
   ready: false, phase: "boot",          // boot · auth · loading · pending · ready · error
   error: "", unsubs: [], last: {}, metaLast: "", pubLast: "", membersLast: {}, auditSent: new Set(),

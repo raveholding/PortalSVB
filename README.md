@@ -76,3 +76,6 @@ cd apps/web && npm run typecheck && npm run build
 
 ---
 Desarrollado por **Vincular Business** · WhatsApp (387) 4484132 · vincularbusiness@gmail.com
+
+## Modo local (sin nube)
+Para revisar el portal sin conexión a la nube: abrir `index.html?local`. Arranca con Vincular Business como dueño y sus clientes actuales; en la pantalla de ingreso, **Reiniciar portal** vuelve a ese estado. `?nube` vuelve al modo nube.
