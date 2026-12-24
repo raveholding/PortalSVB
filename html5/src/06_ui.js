@@ -94,17 +94,20 @@ async function run(fn, okMsg) {
 
 /* Router */
 const ROUTES = [
-  { id: "dashboard", label: "Resumen", ic: "dashboard", perm: null },
-  { id: "monitor", label: "Infraestructura", ic: "monitor", perm: "monitor.read" },
-  { id: "documentos", label: "Contratos", ic: "docs", perm: "docs.read" },
-  { id: "crm", label: "CRM y planes", ic: "crm", perm: "crm.read" },
-  { id: "caja", label: "Caja y POS", ic: "pos", perm: "pos.operate" },
-  { id: "rrhh", label: "Equipo", ic: "hr", perm: "hr.read" },
-  { id: "cms", label: "Web y CMS", ic: "cms", perm: "cms.read" },
-  { id: "atencion", label: "Atención al público", ic: "chat", perm: "inbox.manage" },
-  { id: "soporte", label: "Soporte", ic: "tickets", perm: "tickets.read" },
-  { id: "auditoria", label: "Auditoría", ic: "audit", perm: "audit.read" },
-  { id: "ajustes", label: "Ajustes", ic: "settings", perm: "settings.manage" },
+  { id: "dashboard", label: "Resumen", ic: "dashboard", perm: null, g: "" },
+  { id: "clientes", label: "Clientes", ic: "hr", perm: "crm.read", g: "Clientes" },
+  { id: "cliente", label: "Ficha del cliente", ic: "hr", perm: "crm.read", oculta: true },
+  { id: "soporte", label: "Soporte", ic: "tickets", perm: "tickets.read", g: "Clientes" },
+  { id: "atencion", label: "Atención al público", ic: "chat", perm: "inbox.manage", g: "Clientes" },
+  { id: "monitor", label: "Sistemas", ic: "monitor", perm: "monitor.read", g: "Sistemas" },
+  { id: "cobros", label: "Vencimientos y cobros", ic: "crm", perm: "crm.read", g: "Finanzas" },
+  { id: "caja", label: "Caja", ic: "pos", perm: "pos.operate", g: "Finanzas" },
+  { id: "documentos", label: "Contratos", ic: "docs", perm: "docs.read", g: "Finanzas" },
+  { id: "crm", label: "Planes y ventas", ic: "spark", perm: "crm.read", g: "Finanzas" },
+  { id: "rrhh", label: "Equipo", ic: "hr", perm: "hr.read", g: "Empresa" },
+  { id: "cms", label: "Web y CMS", ic: "cms", perm: "cms.read", g: "Empresa" },
+  { id: "auditoria", label: "Auditoría", ic: "audit", perm: "audit.read", g: "Empresa" },
+  { id: "ajustes", label: "Ajustes", ic: "settings", perm: "settings.manage", g: "Empresa" },
 ];
 const route = () => (location.hash.replace(/^#\/?/, "").split("?")[0] || "dashboard");
 const routeParam = (k) => new URLSearchParams(location.hash.split("?")[1] || "").get(k);
@@ -112,7 +115,8 @@ const UI = { monitorRes: null, monitorMetric: "cpu", notifOpen: false, sale: nul
 
 function rerenderIf(routes, soft = false) {
   if (!currentUser()) return;
-  const r = isPortalUser() ? "portal" : route();
+  const r = isPortalUser() || UI.preview ? "portal" : route();
+  if (routes.includes("monitor")) routes = routes.concat(["clientes", "cliente"]);
   if (!routes.includes(r)) { if (soft) updateBadges(); return; }
   if (soft) {
     if ($("#modal-root").innerHTML) return;
@@ -129,16 +133,19 @@ function render() {
   if (route() === "contacto") { root.innerHTML = viewPublicChat(); afterRender(); return; }
   const u = currentUser();
   if (!u) { root.innerHTML = typeof Cloud !== "undefined" && Cloud.on ? viewCloudGate() : viewLogin(); afterRender(); return; }
-  if (isPortalUser(u)) { root.innerHTML = viewPortal(); afterRender(); return; }
+  if (isPortalUser(u) || UI.preview) { root.innerHTML = viewPortal(); afterRender(); return; }
   let r = route();
   const def = ROUTES.find((x) => x.id === r);
   if (r !== "plan" && (!def || (def.perm && !can(def.perm)))) r = r !== "plan" && def && def.perm && lockedByLicense(def.perm) ? "plan" : "dashboard";
-  const views = { plan: viewPlan, dashboard: viewDashboard, monitor: viewMonitor, documentos: viewDocs, crm: viewCrm, caja: viewCaja, rrhh: viewHr, cms: viewCms, soporte: viewSupport, atencion: viewInbox, auditoria: viewAudit, ajustes: viewSettings };
+  const views = { plan: viewPlan, dashboard: viewDashboard, clientes: viewClientes, cliente: viewCliente, cobros: viewCobros, monitor: viewMonitor, documentos: viewDocs, crm: viewCrm, caja: viewCaja, rrhh: viewHr, cms: viewCms, soporte: viewSupport, atencion: viewInbox, auditoria: viewAudit, ajustes: viewSettings };
   const k = kpis();
-  const nav = ROUTES.filter((x) => !x.perm || can(x.perm) || lockedByLicense(x.perm)).map((x) => {
-    if (x.perm && lockedByLicense(x.perm)) return `<a href="#/plan" aria-label="${esc(x.label)} (bloqueado: mejorar plan)" style="opacity:.6">${icon(x.ic)}<span>${x.label}</span>${icon("lock", "")}</a>`;
+  let grupo = "";
+  const activa = r === "cliente" ? "clientes" : r;
+  const nav = ROUTES.filter((x) => !x.oculta && (!x.perm || can(x.perm) || lockedByLicense(x.perm))).map((x) => {
+    const tit = x.g && x.g !== grupo ? `<div class="g">${x.g}</div>` : ""; grupo = x.g;
+    if (x.perm && lockedByLicense(x.perm)) return tit + `<a href="#/plan" aria-label="${esc(x.label)} (bloqueado: mejorar plan)" style="opacity:.6">${icon(x.ic)}<span>${x.label}</span>${icon("lock", "")}</a>`;
     const badge = x.id === "monitor" ? k.openAlerts : x.id === "soporte" ? k.openTickets : x.id === "atencion" ? inboxUnread() : 0;
-    return `<a href="#/${x.id}" class="${x.id === r ? "active" : ""}">${icon(x.ic)}<span>${x.label}</span>${badge ? `<span class="badge" data-badge="${x.id}">${badge}</span>` : ""}</a>`;
+    return tit + `<a href="#/${x.id}" class="${x.id === activa ? "active" : ""}">${icon(x.ic)}<span>${x.label}</span>${badge ? `<span class="badge" data-badge="${x.id}">${badge}</span>` : ""}</a>`;
   }).join("");
   const unread = S.notifications.filter((n) => !n.read).length;
   const scroll = window.scrollY;
@@ -146,28 +153,27 @@ function render() {
   const sameRoute = prevMain && prevMain.dataset.route === r;
   root.innerHTML = `<div class="app">
     <aside class="side" id="side">
-      <div class="logo"><div class="logo-mark">VB</div><div><b>Vincular Business</b><span>Sistema integral</span></div></div>
+      <div class="logo"><div class="logo-mark">VB</div><div><b>Vincular Business</b><span>Portal y monitoreo</span></div></div>
       <nav class="nav">${nav}</nav>
-      <div class="side-foot">Desarrollado por ${DEV.name}<br>WhatsApp ${DEV.wa}<br>${DEV.email}</div>
+      <div class="side-user"><div class="avatar">${esc(u.name[0])}</div><div class="grow"><b>${esc(u.name)}</b><small>${ROLES[u.role]}</small></div><button class="iconbtn" data-act="logout" aria-label="Cerrar sesión">${icon("logout")}</button></div>
+      <div class="side-foot">Desarrollado por ${DEV.name} · ${DEV.wa}</div>
     </aside>
     <div class="main">
       <header class="top">
-        <button class="iconbtn menu-toggle" data-act="menu">${icon("menu")}</button>
-        <div class="search">${icon("search")}<input id="gsearch" placeholder="Buscar clientes, contratos, comprobantes…" value="${esc(UI.search)}" autocomplete="off"></div>
+        <button class="iconbtn menu-toggle" data-act="menu" aria-label="Menú">${icon("menu")}</button>
+        <div class="search">${icon("search")}<input id="gsearch" placeholder="Buscar clientes, contratos, comprobantes…" aria-label="Buscar" value="${esc(UI.search)}" autocomplete="off"></div>
         <div class="top-right">
           ${cloudBadge()}
           <button class="iconbtn" data-act="palette" title="Ir a… (Ctrl+K)">${icon("cmd")}</button>
           <button class="iconbtn" data-act="theme" title="Tema claro / oscuro">${icon(themeIsLight() ? "moon" : "sun")}</button>
           ${installBtn()}
           <button class="iconbtn" data-act="notif" aria-label="Notificaciones">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button>
-          <div class="who"><b>${esc(u.name)}</b><span>${ROLES[u.role]}</span></div>
-          <div class="avatar">${esc(u.name[0])}</div>
-          <button class="iconbtn" data-act="logout" title="Cerrar sesión">${icon("logout")}</button>
+          
         </div>
       </header>
       <main class="content" id="view" data-route="${r}">${UI.search ? viewSearch() : views[r]()}</main>
     </div>
-  </div>${UI.notifOpen ? viewNotifications() : ""}`;
+  <nav class="bbar" aria-label="Accesos principales">${[["dashboard", "Inicio", "dashboard"], ["clientes", "Clientes", "hr"], ["monitor", "Sistemas", "monitor"], ["cobros", "Cobros", "crm"], ["soporte", "Soporte", "tickets"]].filter(([id]) => { const x = ROUTES.find((q) => q.id === id); return !x.perm || can(x.perm); }).map(([id, l, ic]) => { const n = id === "monitor" ? k.openAlerts : id === "soporte" ? k.openTickets : 0; return `<a href="#/${id}" class="${id === activa ? "on" : ""}">${icon(ic)}<span>${l}</span>${n ? `<span class="badge">${n}</span>` : ""}</a>`; }).join("")}</nav></div>${UI.notifOpen ? viewNotifications() : ""}`;
   if (sameRoute) window.scrollTo(0, scroll);
   afterRender();
 }
@@ -192,7 +198,7 @@ function drawChart(canvas, data, { key, warn, crit, unit, max, color = "#FF7A1A"
   g.font = "11px Inter, system-ui, sans-serif"; g.fillStyle = "#6B768A"; g.strokeStyle = "rgba(255,255,255,.05)";
   for (let i = 0; i <= 4; i++) { const v = top * i / 4, yy = y(v); g.beginPath(); g.moveTo(pl, yy); g.lineTo(W - pr, yy); g.stroke(); g.fillText(Math.round(v) + (unit === "%" ? "" : ""), 6, yy + 4); }
   [[warn, "rgba(255,197,61,.6)"], [crit, "rgba(255,77,106,.7)"]].forEach(([v, c]) => { if (v == null || v > top) return; g.setLineDash([4, 4]); g.strokeStyle = c; g.beginPath(); g.moveTo(pl, y(v)); g.lineTo(W - pr, y(v)); g.stroke(); g.setLineDash([]); });
-  if (!data.length) { g.fillText("Esperando heartbeats…", pl + w / 2 - 60, pt + h / 2); return; }
+  if (!data.length) { g.fillText("Todavía no hay mediciones", pl + w / 2 - 60, pt + h / 2); return; }
   const step = Math.max(1, Math.ceil(data.length / 6));
   data.forEach((d, i) => { if (i % step === 0) g.fillText(new Date(d.ts).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), x(i) - 22, H - 8); });
   const grad = g.createLinearGradient(0, pt, 0, pt + h); grad.addColorStop(0, color + "55"); grad.addColorStop(1, color + "00");

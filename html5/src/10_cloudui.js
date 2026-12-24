@@ -248,7 +248,7 @@ async function inboxStatus(id, status) {
 const PAL = { open: false, q: "", i: 0 };
 function palItems() {
   const q = PAL.q.toLowerCase().trim(), out = [];
-  for (const r of ROUTES.filter((x) => !x.perm || can(x.perm))) out.push({ ic: r.ic, t: r.label, hint: "Ir", go: "#/" + r.id });
+  for (const r of ROUTES.filter((x) => !x.oculta).filter((x) => !x.perm || can(x.perm))) out.push({ ic: r.ic, t: r.label, hint: "Ir", go: "#/" + r.id });
   if (can("crm.read")) for (const c of S.clients) out.push({ ic: "crm", t: c.tradeName || c.legalName, hint: "Cliente", go: "#/crm", client: c.id });
   out.push({ ic: "chat", t: "Página pública de atención", hint: "Abrir", go: "#/contacto" });
   out.push({ ic: themeIsLight() ? "moon" : "sun", t: "Cambiar tema claro/oscuro", hint: "Acción", act: "theme" });
@@ -268,7 +268,7 @@ function palGo(i) {
   const x = palItems()[i]; if (!x) return;
   PAL.open = false; PAL.q = ""; palRender();
   if (x.act) return A[x.act]();
-  if (x.client) { location.hash = x.go; setTimeout(() => clientModal(x.client), 80); } else location.hash = x.go;
+  location.hash = x.client ? "#/cliente?id=" + x.client : x.go;
 }
 document.addEventListener("keydown", (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k" && currentUser() && !isPortalUser()) { ev.preventDefault(); PAL.open = !PAL.open; PAL.i = 0; palRender(); return; }
@@ -322,7 +322,7 @@ Object.assign(A, {
       ${field("Prioridad", `<select class="in" name="priority">${opts([["normal", "Normal"], ["high", "Alta"], ["urgent", "Urgente"], ["low", "Baja"]])}</select>`)}
       ${field("Asunto *", `<input class="in" name="subject" value="${esc(TOPICS[c.topic] || "Consulta de atención al público")}">`, "", "full")}
       ${field("Descripción *", `<textarea class="in" name="description" rows="4">${esc((c.messages || []).filter((m) => m.from === "visitor").map((m) => m.body).join("\n"))}</textarea>`, "", "full")}</div>`,
-      { submit: (f) => { const d = formData(f); const t = createTicket({ ...d, category: "general" }); return `Ticket #${t.number} creado`; } });
+      { submit: (f) => { const d = formData(f); const t = createTicket({ ...d, category: "general" }); return `Ticket ${tkNo(t)} creado`; } });
   },
   "ib-channels": () => {
     const ch = S.settings.channels || {};

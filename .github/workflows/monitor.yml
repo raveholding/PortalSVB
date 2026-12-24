@@ -1,0 +1,37 @@
+name: Vigilancia de sistemas
+# Revisa cada 15 minutos los sistemas de monitor/sistemas.json y publica el resultado en la rama
+# «monitor-estado» (un solo commit que se reemplaza). El portal lo lee desde ahí.
+# Avisos por Telegram (opcional): secretos TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID del repositorio.
+on:
+  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  workflow_dispatch:
+  push: { branches: [main], paths: ["monitor/**", ".github/workflows/monitor.yml"] }
+permissions: { contents: write }
+concurrency: { group: monitor, cancel-in-progress: false }
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Traer el estado anterior
+        run: |
+          mkdir -p /tmp/estado
+          if git ls-remote --exit-code origin refs/heads/monitor-estado; then
+            git fetch --depth 1 origin monitor-estado
+            git show FETCH_HEAD:estado.json > /tmp/antes.json
+          fi
+      - name: Revisar
+        run: node monitor/revisar.mjs /tmp/antes.json /tmp/estado/estado.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Publicar
+        run: |
+          cd /tmp/estado && touch .nojekyll
+          git init -q -b monitor-estado && git add -A
+          git -c user.name="Monitor VB" -c user.email="monitor@users.noreply.github.com" commit -qm "Estado de los sistemas"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" monitor-estado

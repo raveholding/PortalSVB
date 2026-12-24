@@ -16,7 +16,8 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nowISO = () => new Date().toISOString();
-const todayISO = () => new Date().toISOString().slice(0, 10);
+/* Fecha LOCAL (con toISOString, después de las 21 h en Argentina ya figuraba el día siguiente) */
+const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -128,11 +129,13 @@ let saveTimer = null;
 function save() { if (typeof Cloud !== "undefined" && Cloud.on) return cloudSchedule(); clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(APP_KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar localmente: " + e.message, "err"); } }, 150); }
 function saveNow() { if (typeof Cloud !== "undefined" && Cloud.on) return cloudPush(); clearTimeout(saveTimer); localStorage.setItem(APP_KEY, JSON.stringify(S)); }
 
-const AUDITED = new Set(["clients", "users", "contracts", "contractVersions", "plans", "subscriptions", "subChanges", "sessions", "documents", "movements", "employees", "goals", "commissions", "pages", "sites", "resources", "alertRules", "alerts", "tickets", "leads", "interactions", "rolePerms", "deployments"]);
+const AUDITED = new Set(["clients", "clientPrivate", "users", "contracts", "contractVersions", "plans", "subscriptions", "subChanges", "sessions", "documents", "movements", "employees", "goals", "commissions", "pages", "sites", "resources", "alertRules", "alerts", "tickets", "leads", "interactions", "rolePerms", "deployments"]);
 const IMMUTABLE = new Set(["movements", "contractVersions", "pageVersions", "audit"]);
 
 /* Pista de auditoría: append-only, encadenada con SHA-256 */
 function audit(action, table, recordId, oldData, newData, amount = null, method = null) {
+  // El portal del cliente no ve la cadena: si agregara eventos arrancaría otra desde cero y la rompería.
+  if (typeof Cloud !== "undefined" && Cloud.on && Cloud.portal) return;
   const prev = S.audit.length ? S.audit[S.audit.length - 1].hash : "";
   const u = currentUser();
   const ev = {

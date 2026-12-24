@@ -1,0 +1,55 @@
+<script>
+/* ════════════════════ VIGILANCIA 24/7 ════════════════════
+   Los sistemas se revisan cada 15 minutos desde GitHub Actions (monitor/revisar.mjs), aunque nadie
+   tenga el portal abierto. Acá se lee ese resultado; lo que no esté en la lista se revisa desde
+   el portal mientras alguien del equipo lo tenga abierto. */
+const ESTADO_URL = "https://raw.githubusercontent.com/raveholding/PortalSVB/monitor-estado/estado.json";
+const ESTADO = { data: null, t: 0 };
+const claveUrl = (u) => { try { const x = new URL(u); return (x.host + x.pathname).toLowerCase().replace(/\/+$/, ""); } catch { return ""; } };
+async function cargarEstado(force = false) {
+  if (!force && Date.now() - ESTADO.t < 4 * 60e3) return; ESTADO.t = Date.now();
+  try {
+    const r = await fetch(ESTADO_URL + "?t=" + Math.floor(Date.now() / 24e4), { cache: "no-store" }); if (!r.ok) return;
+    const d = await r.json(); if (d && d.sistemas) ESTADO.data = d;
+  } catch { /* sin señal: queda la última lectura */ }
+}
+const vigilanciaAlDia = () => !!ESTADO.data && Date.now() - Date.parse(ESTADO.data.generado) < 90 * 60e3;
+const vigilado = (r) => ESTADO.data?.sistemas[claveUrl(r.endpoint)] || null;
+
+/* Lo que se muestra de cada sistema, venga de donde venga */
+function info(r) {
+  const e = vigilado(r), viva = e && vigilanciaAlDia(); const ult = (S.samples[r.id] ?? []).slice(-1)[0];
+  let up = uptime30(r);
+  if (e) { const t = Object.values(e.dias).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]); up = t[0] ? r2(t[1] / t[0] * 100) : null; }
+  const status = r.status === "maintenance" ? "maintenance" : viva ? (e.ok ? (e.lat > 6000 ? "degraded" : "operational") : "down") : r.status;
+  return { status, lat: viva ? e.lat : ult?.lat ?? null, last: viva ? e.ts : r.lastBeat, up, version: e?.version || null, actualizado: e?.actualizado || null, error: viva ? e.error : null, siempre: !!viva, dias: e?.dias || null };
+}
+/* Devuelve true si la vigilancia 24/7 ya cubre este sistema. El equipo líder abre y cierra las alertas. */
+function aplicarVigilancia(r) {
+  const e = vigilado(r); if (!e || !vigilanciaAlDia()) return false;
+  S.samples[r.id] = e.m.filter((x) => x[1] != null).map(([ts, lat]) => ({ ts, cpu: null, mem: null, lat }));
+  const st = info(r).status;
+  if (r.status !== st) db.update("resources", r.id, { status: st, statusSince: e.desde }, { silent: true });
+  if (st === "down") openAlert(r, "hb:" + r.id, "critical", `${r.publicName || r.name}: no funciona`, `${e.error} · ${r.endpoint}`); else resolveAlerts("hb:" + r.id);
+  return true;
+}
+
+const cmpVer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+/* Última versión del Sistema VB publicada (los sistemas con numeración propia no se comparan) */
+const ultimaVB = () => Object.values(ESTADO.data?.sistemas || {}).map((x) => x.version).filter((v) => v && +v.split(".")[0] >= 26).sort(cmpVer).pop() || null;
+const atrasada = (v) => { const u = ultimaVB(); return !!(v && u && +v.split(".")[0] >= 26 && cmpVer(v, u) < 0); };
+const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
+const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
+const SISTEMAS_VB = /*SISTEMAS*/[];
+const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
+function altaSistema(d) {
+  return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
+}
+/* Tira de 30 días, como una página de estado */
+function tira30(i) {
+  if (!i.dias) return ""; let h = "";
+  for (let n = 29; n >= 0; n--) { const k = addDays(todayISO(), -n), d = i.dias[k]; const p = d ? d[1] / d[0] * 100 : null; h += `<i class="${p == null ? "" : p >= 99.9 ? "ok" : p >= 95 ? "warn" : "crit"}" title="${fmt.date(k)} · ${p == null ? "sin datos" : p.toFixed(1).replace(".", ",") + " %"}"></i>`; }
+  return `<div class="tira" role="img" aria-label="Funcionamiento de los últimos 30 días">${h}</div>`;
+}
+const pct = (v) => v == null ? "—" : String(r2(v)).replace(".", ",") + " %";
+</script>

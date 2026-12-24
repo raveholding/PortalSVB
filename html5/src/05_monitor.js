@@ -76,7 +76,8 @@ function watchdog() {
 function uptime30(r) {
   let down = r.uptimeDownMs ?? 0;
   if (r.status === "down") down += Date.now() - new Date(r.statusSince).getTime();
-  const span = Math.min(30 * 864e5, Date.now() - new Date(S.createdAt).getTime() + 30 * 864e5);
+  if (!r.lastBeat) return null;
+  const span = 30 * 864e5;
   return clamp(r2(100 - down / span * 100), 0, 100);
 }
 
@@ -84,10 +85,17 @@ let monitorTimer = null;
 /* Chequeo REAL de disponibilidad: pide la página (sin leer su contenido) y mide la latencia.
    Sirve para sitios en GitHub Pages, APIs y proyectos Supabase. 2 fallas seguidas ⇒ Caído. */
 const isHttpRes = (r) => /^https?:\/\//i.test(r.endpoint || "");
+/* Misma dirección vista desde nuestro propio dominio (así el navegador deja leer si dio error 404 o 500). */
+function mismaWeb(url) {
+  const m = /^https:\/\/raveholding\.github\.io\/([^/?#]+)\/?$/i.exec(url); if (!m) return null;
+  if (location.hostname === "raveholding.github.io") return url;
+  return /(^|\.)vincularbusiness\.com\.ar$/.test(location.hostname) ? `${location.origin}/d/${m[1]}/` : null;
+}
 async function checkHttp(url) {
   const ctl = window.AbortController ? new AbortController() : null; const t0 = performance.now();
   const to = setTimeout(() => ctl && ctl.abort(), 12000);
-  try { await fetch(url + (url.includes("?") ? "&" : "?") + "svbcheck=" + Date.now(), { mode: "no-cors", cache: "no-store", signal: ctl?.signal, redirect: "follow" }); return { ok: true, lat: Math.round(performance.now() - t0) }; }
+  const propia = mismaWeb(url), u = propia || url;
+  try { const r = await fetch(u + (u.includes("?") ? "&" : "?") + "svbcheck=" + Date.now(), { mode: propia ? "cors" : "no-cors", method: propia ? "HEAD" : "GET", cache: "no-store", signal: ctl?.signal, redirect: "follow" }); if (propia && !r.ok) return { ok: false, error: "Error " + r.status }; return { ok: true, lat: Math.round(performance.now() - t0) }; }
   catch (e) { return { ok: false, error: e.name === "AbortError" ? "Sin respuesta en 12 s" : "No responde" }; }
   finally { clearTimeout(to); }
 }
@@ -117,9 +125,10 @@ async function realCheck(r) {
 function startMonitor() {
   clearInterval(monitorTimer);
   const cloud = typeof Cloud !== "undefined" && Cloud.on;
-  const tick = () => {
+  const tick = async () => {
+    await cargarEstado();
     if (cloud && (!Cloud.ready || !Cloud.leader)) { rerenderIf(["dashboard", "monitor", "portal"], true); return; }
-    const act = S.resources.filter((r) => r.active && r.status !== "maintenance");
+    const act = S.resources.filter((r) => r.active && r.status !== "maintenance" && !aplicarVigilancia(r));
     if (S.settings.simulate) { for (const r of act.filter((r) => !r.paused && !isHttpRes(r))) heartbeat(r); watchdog(); save(); }
     Promise.all(act.filter(isHttpRes).map((r) => realCheck(r).catch(() => { }))).then(() => {
       save(); if (cloud) pushSamples();

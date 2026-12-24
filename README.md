@@ -14,6 +14,14 @@ Plataforma SaaS multi-tenant de **Vincular Business** (software a medida e IA) �
 
 📐 [Arquitectura lógica](docs/ARQUITECTURA.md) · 🗄️ [Esquema de base de datos](docs/BASE_DE_DATOS.md)
 
+## Portal v3 (`index.html`)
+
+- **Equipo:** Resumen con lo pendiente, Clientes con semáforo, ficha completa, Vencimientos y cobros, Sistemas de clientes, propios y demos.
+- **Cliente:** Inicio, Mi sistema, Pagos, Soporte y Mi plan. El equipo lo puede ver con «Ver como cliente».
+- **Vigilancia 24/7:** `.github/workflows/monitor.yml` revisa cada 15 minutos los sistemas de `monitor/sistemas.json` y publica el resultado en la rama `monitor-estado`. Empieza a funcionar cuando el archivo está en `main`. Para recibir avisos por Telegram, cargar los secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el repositorio.
+- **Agregar un sistema a la vigilancia:** sumar su dirección a `monitor/sistemas.json` y volver a compilar (`cd html5 && npm run build`).
+- **Pruebas:** `node monitor/prueba.mjs` y `python3 html5/pruebas/portal.py`.
+
 ## Estructura
 
 ```

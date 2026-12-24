@@ -102,7 +102,7 @@ function seedState() {
       { id: uid(), ticketId: "t2", authorId: "u3", body: "Revisar timeout del export en el worker", internal: true, at: ago(60 * 4) },
       { id: uid(), ticketId: "t2", authorId: "u3", body: "Lo estamos revisando, te avisamos hoy.", internal: false, at: ago(60 * 4) },
     ],
-    notifications: [], samples: {}, audit: [],
+    notifications: [], clientPrivate: [], samples: {}, audit: [],
   };
   // Métricas de visitas de los últimos 30 días
   for (const [pid, base] of [["pg1", 150], ["pg2", 65]]) {
@@ -120,7 +120,7 @@ function blankState({ company, cuit, ownerName, ownerEmail }) {
   s.settings = { ...s.settings, company: company || "Mi empresa", cuit: cuit || "", simulate: false };
   s.users = [{ id: "u1", name: ownerName, email: ownerEmail, role: "owner", clientId: null, overrides: {}, active: true }];
   s.employees = [{ id: "e1", userId: "u1", name: ownerName, position: "Dueño", staffType: "partner", hireDate: todayISO(), salary: null, schemeId: null, active: true }];
-  for (const k of ["clients", "interactions", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alerts", "sessions", "documents", "movements", "goals", "commissions", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "audit"]) s[k] = [];
+  for (const k of ["clients", "interactions", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alerts", "sessions", "documents", "movements", "goals", "commissions", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate", "audit"]) s[k] = [];
   s.sites = [{ id: "site1", name: "Sitio corporativo", domain: "", provider: "GitHub Pages" }];
   s.metrics = {}; s.samples = {}; s.seq = {};
   return s;
@@ -165,11 +165,12 @@ function loadState() {
   if (raw) {
     try {
       const d = JSON.parse(raw);
-      if (d && d.version === 1 && REQUIRED.every((k) => Array.isArray(d[k])) && d.settings && d.rolePerms && d.session) { S = d; if (S.demo === undefined) S.demo = S.users.some((u) => u.email === "ventas@vincular.business"); S.samples = S.samples || {}; S.metrics = S.metrics || {}; S.seq = S.seq || {}; return; }
+      if (d && d.version === 1 && REQUIRED.every((k) => Array.isArray(d[k])) && d.settings && d.rolePerms && d.session) { S = d; if (S.demo === undefined) S.demo = S.users.some((u) => u.email === "ventas@vincular.business"); S.samples = S.samples || {}; S.metrics = S.metrics || {}; S.seq = S.seq || {}; S.clientPrivate = S.clientPrivate || []; migrarPrivado(); return; }
     } catch { /* JSON inválido */ }
     try { localStorage.setItem(APP_KEY + "_dañado_" + Date.now(), raw); } catch { }   // se conserva una copia
   }
   S = realState({ ownerName: "Vincular Business", ownerEmail: "vincularbusiness@gmail.com" });
+  migrarPrivado();
   // primer evento de la cadena
   audit("SYSTEM_INIT", "system", null, null, { company: S.settings.company });
   try { saveNow(); } catch { /* sin almacenamiento: funciona en memoria */ }

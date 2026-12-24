@@ -212,7 +212,7 @@ function viewSupport() {
     (can("tickets.manage") ? btn("Nuevo ticket", "tk-new", { tone: "primary", ic: "plus" }) : "")) +
   card("Cola", table(["#", "Asunto", "Cliente", "Prioridad", "Estado", "SLA", "Asignado", ""], list.map((t) => {
     const left = (new Date(t.slaDue) - Date.now()) / 3600e3; const done = ["resolved", "closed"].includes(t.status);
-    return `<tr><td class="mono xs">#${t.number}</td><td><div class="t">${esc(t.subject)} ${t.category === "upgrade" ? pill("brand", "Upgrade") : ""}</div><div class="s">${TICKET_CAT[t.category]} · ${fmt.rel(t.at)}</div></td><td>${esc(clientName(t.clientId))}</td>
+    return `<tr><td class="mono xs">${tkNo(t)}</td><td><div class="t">${esc(t.subject)} ${t.category === "upgrade" ? pill("brand", "Upgrade") : ""}</div><div class="s">${TICKET_CAT[t.category]} · ${fmt.rel(t.at)}</div></td><td>${esc(clientName(t.clientId))}</td>
       <td>${mapPill(PRIORITY, t.priority)}</td><td>${mapPill(TICKET_STATUS, t.status)}</td><td>${done ? '<span class="subtle">—</span>' : pill(left < 0 ? "crit" : left < 4 ? "warn" : "ok", left < 0 ? "Vencido" : left.toFixed(1) + " h")}</td>
       <td class="xs">${esc(t.assignedTo ? userName(t.assignedTo) : "—")}</td><td class="right">${btn("Abrir", "tk-open", { sm: true, data: { id: t.id } })}</td></tr>`;
   })));
@@ -221,7 +221,7 @@ function ticketModal(id) {
   const t = db.get("tickets", id); const portal = isPortalUser();
   const msgs = S.ticketMessages.filter((m) => m.ticketId === id && (!portal || !m.internal)).sort((a, b) => a.at.localeCompare(b.at));
   const me = currentUser().id;
-  openModal(`#${t.number} · ${esc(t.subject)}`, `
+  openModal(`${tkNo(t)} · ${esc(t.subject)}`, `
     <div class="row wrap mb">${mapPill(TICKET_STATUS, t.status)}${mapPill(PRIORITY, t.priority)}${pill("", TICKET_CAT[t.category])}<span class="xs subtle">${esc(clientName(t.clientId))} · ${fmt.dt(t.at)}</span></div>
     ${!portal && can("tickets.manage") ? `<div class="row wrap mb"><select class="in" style="width:auto;height:30px" id="tk-status">${opts(Object.entries(TICKET_STATUS).map(([k, v]) => [k, v[1]]), t.status)}</select>
       <select class="in" style="width:auto;height:30px" id="tk-assign">${opts([["", "Sin asignar"], ...S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name])], t.assignedTo)}</select>${btn("Actualizar", "tk-update", { sm: true, data: { id } })}</div>` : ""}
@@ -299,46 +299,6 @@ function userForm(u = {}) {
         <td class="right"><select class="in" style="height:28px;width:auto" name="ov:${p}">${opts([["", "Heredar"], ["1", "Conceder"], ["0", "Revocar"]], ov === true ? "1" : ov === false ? "0" : "")}</select></td></tr>`; }).join("")}</tbody></table></div>` : ""}`;
 }
 
-/* ───────── PORTAL DEL CLIENTE ───────── */
-function viewPortal() {
-  const u = currentUser(), cid = u.clientId, c = db.get("clients", cid);
-  const services = S.resources.filter((r) => r.active && r.clientId === cid);
-  const allOk = services.every((r) => ["operational", "maintenance"].includes(r.status));
-  const ctr = S.contracts.filter((k) => k.clientId === cid && ["signed", "expired"].includes(k.status)).sort((a, b) => (b.endDate ?? "").localeCompare(a.endDate ?? ""))[0];
-  const s = activeSub(cid), p = planOf(s); const up = p && !p.ai ? S.plans.find((x) => x.ai && x.active) : null;
-  const invoices = S.documents.filter((d) => d.clientId === cid && d.type !== "ticket").sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
-  const tickets = S.tickets.filter((t) => t.clientId === cid).sort((a, b) => b.at.localeCompare(a.at));
-  const days = ctr ? fmt.daysUntil(ctr.endDate) : null;
-  const pendingUp = S.tickets.some((t) => t.clientId === cid && t.category === "upgrade" && !["resolved", "closed"].includes(t.status));
-  return `<header class="top" style="position:sticky"><div class="logo" style="margin:0;padding:0"><div class="logo-mark">VB</div><div><b>Portal de clientes</b><span>${esc(S.settings.company)}</span></div></div>
-    <div class="top-right"><div class="who"><b>${esc(u.name)}</b><span>${ROLES[u.role]}</span></div><button class="iconbtn" data-act="logout" title="Salir">${icon("logout")}</button></div></header>
-  <main class="content" style="max-width:1020px" id="view" data-route="portal">
-    <h1 style="font-size:24px">${esc(c.tradeName || c.legalName)}</h1><p class="muted" style="margin:4px 0 22px">Estado de tu servicio, contrato, facturas y soporte.</p>
-    <div class="card mb" style="box-shadow:inset 0 0 0 1px ${allOk ? "rgba(34,227,155,.28)" : "rgba(255,197,61,.35)"}">
-      <div class="row" style="padding:20px 24px;gap:16px"><span class="sdot ${allOk ? "" : "pulse"} t-${allOk ? "ok" : "warn"}" style="width:16px;height:16px"></span>
-        <div><div class="b ${allOk ? "t-ok" : "t-warn"}" style="font-size:17px">${allOk ? "Todos tus servicios funcionan correctamente" : "Estamos trabajando en un inconveniente"}</div><div class="xs subtle">Monitoreo 24/7 · actualizado ${fmt.dt(nowISO())}</div></div></div>
-      <div class="grid g2" style="gap:1px;background:var(--line2)">${services.map((r) => `<div class="row" style="background:var(--ink-850);padding:12px 24px">${sdot(HEALTH[r.status][0])}<span class="grow">${esc(r.publicName || r.name)}</span><span class="xs subtle num">${uptime30(r).toFixed(2).replace(".", ",")} % · 30 d</span>${mapPill(HEALTH, r.status, false)}</div>`).join("") || '<div class="empty" style="background:var(--ink-850)">Sin servicios monitoreados</div>'}</div>
-    </div>
-    <div class="grid g2 mb">
-      ${card("Mi contrato", ctr ? `<div class="card-b"><div class="row between"><b>${esc(ctr.title)}</b>${mapPill(CONTRACT_STATUS, ctr.status)}</div>
-        <div class="fgrid small muted" style="margin-top:12px"><div>Código<div class="mono" style="color:var(--fg)">${ctr.code}</div></div><div>Vigencia<div style="color:var(--fg)">${fmt.date(ctr.startDate)} → ${fmt.date(ctr.endDate)}</div></div></div>
-        <div class="row" style="margin-top:12px">${days != null && days >= 0 && days <= 30 ? pill("warn", `Renovación en ${days} días`, true) : ""}${ctr.currentVersionId ? btn("Descargar PDF firmado", "ctr-dl", { sm: true, tone: "ghost", ic: "download", data: { id: ctr.currentVersionId } }) : ""}</div></div>` : `<div class="empty">Sin contrato vigente</div>`)}
-      ${card("Mi plan", `<div class="card-b">${p ? `<div class="row between"><b>${esc(p.name)}</b><span class="num b" style="font-size:20px">${fmt.money(subPrice(s))}<span class="xs subtle"> /mes</span></span></div>` : '<p class="subtle">Sin plan activo</p>'}
-        ${up ? `<div class="card" style="padding:16px;margin-top:14px;background:rgba(255,122,26,.06);box-shadow:inset 0 0 0 1px rgba(255,122,26,.25)"><b>Sumá automatizaciones e IA</b><p class="xs muted" style="margin:6px 0 12px">${up.features.slice(1).map(esc).join(" · ")} — ${fmt.money(up.price)}/mes</p>
-          ${pendingUp ? pill("info", "Solicitud enviada · tu ejecutivo te contactará", true) : u.role === "client_admin" ? btn(`Quiero pasar a ${esc(up.name)}`, "portal-upgrade", { tone: "primary", ic: "spark", data: { id: up.id } }).replace('class="btn', 'class="btn block') : '<p class="xs subtle">Pedile al administrador de tu empresa que lo solicite.</p>'}</div>` : ""}</div>`)}
-    </div>
-    ${card("Mi sistema", `<div class="card-b"><div class="small muted" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px"><div>Sistema contratado<div style="color:var(--fg)">${esc(c.systemName || (p ? p.name : "—"))}</div></div><div>Alta del sistema<div style="color:var(--fg)">${c.altaDate ? fmt.date(c.altaDate) : "—"}</div></div><div>Entrega<div style="color:var(--fg)">${c.entregaDate ? fmt.date(c.entregaDate) : "—"}</div></div>${c.web ? `<div>Acceso<div><a href="${esc(c.web)}" target="_blank" rel="noopener">Abrir mi sistema</a></div></div>` : ""}</div></div>`, { cls: "mb" })}
-    ${card("Pagos realizados", table(["Comprobante", "Fecha", ">Importe"], invoices.filter((d) => d.status !== "voided").map((d) => `<tr><td class="mono small t">${docLabel(d)}</td><td class="xs">${fmt.date(d.issuedAt)}</td><td class="right num b">${fmt.money(d.total, true)}</td></tr>`), "Todavía no hay pagos registrados"), { cls: "mb", sub: "Total abonado: " + fmt.money(invoices.filter((d) => d.status !== "voided").reduce((a, d) => a + (d.total || 0), 0), true) })}
-    ${portalRecomienda(c)}
-    ${card("Mis facturas y recibos", table(["Comprobante", "Fecha", "CAE", ">Total", ""], invoices.map((d) => `<tr><td class="mono small t">${docLabel(d)} ${d.status === "voided" ? pill("crit", "Anulado") : ""}</td><td class="xs">${fmt.date(d.issuedAt)}</td><td class="xs mono">${d.cae ?? "—"}</td><td class="right num b">${fmt.money(d.total, true)}</td><td class="right">${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</td></tr>`), "Todavía no hay comprobantes"), { cls: "mb" })}
-    <div class="grid g2">
-      ${card("Mis tickets", `<ul class="list">${tickets.length ? tickets.map((t) => `<li class="row" style="cursor:pointer" data-act="tk-open" data-id="${t.id}"><span class="mono xs subtle">#${t.number}</span><span class="grow small" style="color:var(--fg)">${esc(t.subject)}</span><span class="xs subtle">${fmt.rel(t.at)}</span>${mapPill(TICKET_STATUS, t.status)}</li>`).join("") : '<li class="empty">No tenés tickets</li>'}</ul>`)}
-      ${card("Abrir un ticket", `<div class="card-b"><form id="portal-ticket">${newTicketForm(cid)}<button class="btn primary block" type="submit">${icon("send")}Enviar ticket</button></form></div>`, { sub: "Respuesta según urgencia: 4 h a 5 días" })}
-    </div>
-    <p class="xs subtle center" style="margin-top:28px">¿Necesitás ayuda urgente? WhatsApp ${DEV.wa} · ${DEV.email}</p>
-  </main>`;
-}
-
 /* Recomendá y ganá: código del cliente + compartir por WhatsApp */
 function portalRecomienda(c) {
   const code = "VB-" + String(c.id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase();
@@ -362,13 +322,13 @@ function viewSearch() {
   const cl = can("crm.read") ? S.clients.filter((c) => hit(c.legalName, c.tradeName, c.taxId, c.email)) : [];
   const ct = can("docs.read") ? S.contracts.filter((c) => hit(c.code, c.title, clientName(c.clientId))) : [];
   const dc = can("pos.operate") ? S.documents.filter((d) => hit(docLabel(d), d.customerName)) : [];
-  const tk = can("tickets.read") ? S.tickets.filter((t) => hit(t.subject, "#" + t.number, clientName(t.clientId))) : [];
+  const tk = can("tickets.read") ? S.tickets.filter((t) => hit(t.subject, tkNo(t), clientName(t.clientId))) : [];
   const sec = (t, items) => items.length ? card(t, `<ul class="list">${items.join("")}</ul>`, { cls: "mb" }) : "";
   return ph("Búsqueda", `Resultados para “${esc(UI.search)}”`, `${cl.length + ct.length + dc.length + tk.length} coincidencias`, btn("Limpiar", "search-clear")) +
     sec("Clientes", cl.map((c) => `<li class="row between"><span>${esc(c.tradeName || c.legalName)} <span class="xs subtle">${esc(c.taxId)}</span></span>${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</li>`)) +
     sec("Contratos", ct.map((c) => `<li class="row between"><span class="mono small">${c.code}</span><span class="grow small" style="margin-left:10px">${esc(clientName(c.clientId))}</span>${btn("Abrir", "ctr-open", { sm: true, data: { id: c.id } })}</li>`)) +
     sec("Comprobantes", dc.map((d) => `<li class="row between"><span class="mono small">${docLabel(d)}</span><span>${esc(d.customerName)} · ${fmt.money(d.total, true)}</span>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`)) +
-    sec("Tickets", tk.map((t) => `<li class="row between"><span>#${t.number} ${esc(t.subject)}</span>${btn("Abrir", "tk-open", { sm: true, data: { id: t.id } })}</li>`)) ||
+    sec("Tickets", tk.map((t) => `<li class="row between"><span>${tkNo(t)} ${esc(t.subject)}</span>${btn("Abrir", "tk-open", { sm: true, data: { id: t.id } })}</li>`)) ||
     `<div class="card empty">Sin resultados</div>`;
 }
 function viewNotifications() {

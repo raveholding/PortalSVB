@@ -41,15 +41,6 @@ const A = {
   "res-pause": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); db.update("resources", r.id, { paused: !r.paused }); if (r.paused) toast(`${r.name} dejó de enviar heartbeat: en ${r.missedBeats * S.settings.heartbeatSec} s se marcará caído`, "warn"); }),
   "res-stress": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); db.update("resources", r.id, { stress: !r.stress }); }),
   "res-maint": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); setStatus(r, r.status === "maintenance" ? "unknown" : "maintenance"); db.update("resources", r.id, { status: r.status }); }),
-  "res-new": () => openModal("Nuevo recurso monitoreado", `<div class="fgrid">
-      ${field("Nombre técnico *", `<input class="in" name="name" placeholder="cliente-prod-db">`)}${field("Nombre para el cliente", `<input class="in" name="publicName" placeholder="Base de datos">`)}
-      ${field("Tipo", `<select class="in" name="kind">${opts([["server", "Servidor"], ["database", "Base de datos"], ["supabase_project", "Proyecto Supabase"], ["api", "API"], ["website", "Sitio web"], ["worker", "Worker"]])}</select>`)}
-      ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Interno"], ...S.clients.map((c) => [c.id, c.tradeName || c.legalName])])}</select>`)}
-      ${field("Endpoint / host", `<input class="in" name="endpoint">`)}${field("Región", `<input class="in" name="region" value="sa-east-1">`)}</div>
-      <p class="xs subtle">En producción: instalar el agente (services/monitor-agent) con el token que genera el sistema.</p>`, {
-    submit: (f) => { need("monitor.manage"); const d = formData(f); if (!/^[a-z0-9-]{3,}$/.test(d.name)) throw new Error("Nombre técnico: minúsculas, números y guiones");
-      db.insert("resources", { ...d, clientId: d.clientId || null, base: { cpu: 20 + Math.random() * 20, mem: 30 + Math.random() * 20, lat: 60 + Math.random() * 120 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
-      return "Recurso agregado: empieza a latir en segundos"; } }),
   rules: () => openModal("Reglas de alerta", `<p class="small muted mb">Se dispara cuando N muestras consecutivas superan el umbral. Crítica ⇒ estado Caído; Advertencia ⇒ Degradado.</p>
       ${S.alertRules.map((r) => `<div class="row" style="margin-bottom:8px"><input type="checkbox" name="on:${r.id}" ${r.active ? "checked" : ""}><b style="width:80px">${METRIC_LABEL[r.metric]}</b><span>${r.op}</span>
         <input class="in num" style="width:100px" type="number" name="th:${r.id}" value="${r.threshold}"><span class="small muted">durante</span><input class="in num" style="width:70px" type="number" min="1" max="10" name="n:${r.id}" value="${r.samples}">
@@ -76,17 +67,15 @@ const A = {
 
   /* CRM */
   "client-new": () => openModal("Nuevo cliente", clientForm(), { submit: (f) => { const c = saveClient(formData(f)); return `${c.tradeName || c.legalName} agregado`; } }),
-  "client-open": (el) => clientModal(el.dataset.id),
+  "client-open": (el) => { closeModal(); location.hash = "#/cliente?id=" + el.dataset.id; },
   "client-edit": (el) => { const c = db.get("clients", el.dataset.id); openModal("Editar cliente", clientForm(c), { submit: (f) => { saveClient(formData(f), c.id); return "Cliente actualizado"; } }); },
-  "ci-add": (el) => { try { addInteraction(el.dataset.id, val("ci-kind"), val("ci-subject").trim(), val("ci-body").trim()); toast("Interacción registrada"); clientModal(el.dataset.id); render(); } catch (e) { toast(e.message, "err"); } },
-  "cm-change": async (el) => { try { const sub = db.get("subscriptions", el.dataset.id); const np = val("cm-plan"); const amt = prorate(sub, np); if (!(await ask(`Cambiar a ${db.get("plans", np).name}.\nProrrateo del mes: ${fmt.money(amt, true)}.`, { ok: "Cambiar plan" }))) return; changePlan(sub.id, np); toast("Plan actualizado"); clientModal(sub.clientId); render(); } catch (e) { toast(e.message, "err"); } },
-  "cm-create": (el) => { try { createSubscription(el.dataset.id, val("cm-plan")); toast("Suscripción dada de alta"); clientModal(el.dataset.id); render(); } catch (e) { toast(e.message, "err"); } },
-  "cm-cancel": async (el) => { if (!(await ask("¿Dar de baja la suscripción?", { ok: "Dar de baja", danger: true }))) return; try { const s = db.get("subscriptions", el.dataset.id); cancelSubscription(s.id); toast("Suscripción cancelada"); clientModal(s.clientId); render(); } catch (e) { toast(e.message, "err"); } },
+  "ci-add": (el) => { try { addInteraction(el.dataset.id, val("ci-kind"), val("ci-subject").trim(), val("ci-body").trim()); toast("Contacto registrado"); closeModal(); render(); } catch (e) { toast(e.message, "err"); } },
+  "cm-cancel": async (el) => { if (!(await ask("¿Dar de baja la suscripción?", { ok: "Dar de baja", danger: true }))) return; try { const s = db.get("subscriptions", el.dataset.id); cancelSubscription(s.id); toast("Suscripción cancelada"); render(); } catch (e) { toast(e.message, "err"); } },
   upgrade: async (el) => { const s = db.get("subscriptions", el.dataset.id), p = db.get("plans", el.dataset.plan); if (!(await ask(`Upgrade de ${clientName(s.clientId)} a ${p.name} (${fmt.money(p.price)}/mes).\nDiferencia prorrateada este mes: ${fmt.money(Number(el.dataset.prev), true)}`, { ok: "Aplicar upgrade", title: "Upgrade de plan" }))) return; run(() => changePlan(s.id, p.id), (c) => `Upgrade aplicado · prorrateo ${fmt.money(c.prorated, true)}`); },
-  plans: () => openModal("Planes de abono", S.plans.map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
+  plans: () => openModal("Planes de abono", `<div class="notice row between wrap"><span>La web ofrece Base, Crecer, Pro y Total.</span>${btn("Usar los planes de la web", "plans-web", { sm: true })}</div>` + S.plans.filter((p) => p.active).map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
       ${field("Nombre", `<input class="in" name="name:${p.id}" value="${esc(p.name)}">`)}${field("Precio mensual", `<input class="in num" type="number" min="0" name="price:${p.id}" value="${p.price}">`)}
       ${field("Beneficios (uno por línea)", `<textarea class="in" rows="3" name="feat:${p.id}">${esc(p.features.join("\n"))}</textarea>`, "", "full")}</div></div>`).join("") + `<p class="xs subtle">El cambio de precio de lista no altera precios pactados (override) ya existentes.</p>`, {
-    submit: (f) => { need("billing.manage"); const d = formData(f); S.plans.forEach((p) => { const price = Number(d["price:" + p.id]); if (!(price >= 0)) throw new Error("Precio inválido"); db.update("plans", p.id, { name: d["name:" + p.id], price, features: d["feat:" + p.id].split("\n").map((x) => x.trim()).filter(Boolean) }); }); return "Planes actualizados"; } }),
+    submit: (f) => { need("billing.manage"); const d = formData(f); S.plans.filter((p) => "price:" + p.id in d).forEach((p) => { const price = Number(d["price:" + p.id]); if (!(price >= 0)) throw new Error("Precio inválido"); db.update("plans", p.id, { name: d["name:" + p.id], price, features: d["feat:" + p.id].split("\n").map((x) => x.trim()).filter(Boolean) }); }); return "Planes actualizados"; } }),
 
   /* caja */
   "cash-open": () => run(() => openSession(val("op-reg"), Number(val("op-amount"))), "Caja abierta"),
@@ -126,7 +115,7 @@ const A = {
   /* soporte */
   "tk-filter": (el) => { UI.ticketFilter = el.dataset.id; render(); },
   "tk-open": (el) => ticketModal(el.dataset.id),
-  "tk-new": () => openModal("Nuevo ticket", newTicketForm(), { submit: (f) => { const t = createTicket(formData(f)); return `Ticket #${t.number} creado`; } }),
+  "tk-new": (el) => openModal("Nuevo ticket", newTicketForm(el?.dataset?.cid || null), { submit: (f) => { const t = createTicket(formData(f)); return `Ticket ${tkNo(t)} creado`; } }),
   "tk-update": (el) => { try { need("tickets.manage"); const t = db.get("tickets", el.dataset.id); const st = val("tk-status"), as = val("tk-assign") || null; db.update("tickets", t.id, { status: st, assignedTo: as, ...(st === "resolved" && t.status !== "resolved" ? { resolvedAt: nowISO() } : {}) }); toast("Ticket actualizado"); ticketModal(t.id); render(); } catch (e) { toast(e.message, "err"); } },
   "tk-reply": (el) => { try { addTicketMessage(el.dataset.id, val("tk-msg"), $("#tk-internal")?.checked); ticketModal(el.dataset.id); render(); } catch (e) { toast(e.message, "err"); } },
   "portal-upgrade": async (el) => { const c = await ask("¿Algún comentario para tu ejecutivo? (opcional)", { input: true, title: "Solicitar cambio de plan", ok: "Enviar solicitud" }); if (c == null) return; run(() => requestUpgrade(el.dataset.id, c), "Solicitud enviada. Te contactamos en breve."); },
@@ -144,7 +133,7 @@ const A = {
   "tg-save": () => run(() => { need("settings.manage"); Object.assign(S.settings.telegram, { token: val("tg-token").trim(), chatId: val("tg-chat").trim(), minSeverity: val("tg-min"), enabled: $("#tg-on").checked }); tgErrorShown = false; audit("UPDATE", "settings", "telegram", null, { chatId: S.settings.telegram.chatId, enabled: S.settings.telegram.enabled }); save(); }, "Telegram configurado"),
   "tg-test": async () => { A["tg-save"](); const tg = S.settings.telegram; if (!tg.token || !tg.chatId) return toast("Complete token y chat ID", "err"); const prev = tg.enabled; tg.enabled = true; tgErrorShown = false;
     const r = await sendTelegram("critical", "Mensaje de prueba: las alertas llegarán a este chat."); tg.enabled = prev; toast(r.ok ? "Mensaje enviado a Telegram ✓" : "No se pudo enviar: " + (r.error ?? "revise la configuración"), r.ok ? "ok" : "err"); },
-  "user-new": () => openModal("Nuevo usuario", userForm(), { submit: (f) => { const d = formData(f); if (d.pin && !/^\d{4,8}$/.test(d.pin)) throw new Error("El PIN debe tener de 4 a 8 dígitos"); const nu = saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active }); if (d.pin) { db.update("users", nu.id, { pinHash: pinHash(nu.id, d.pin) }); } cloudInitPass(nu.email, d.initPass); return Cloud.on ? `Usuario creado: ya puede ingresar con ${nu.email}` : "Usuario creado: ya puede ingresar"; } }),
+  "user-new": (el) => openModal(el?.dataset?.cid ? "Dar acceso al portal" : "Nuevo usuario", userForm(el?.dataset?.cid ? { role: "client_admin", clientId: el.dataset.cid, name: clientName(el.dataset.cid), email: db.get("clients", el.dataset.cid).email } : {}), { submit: (f) => { const d = formData(f); if (d.pin && !/^\d{4,8}$/.test(d.pin)) throw new Error("El PIN debe tener de 4 a 8 dígitos"); const nu = saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active }); if (d.pin) { db.update("users", nu.id, { pinHash: pinHash(nu.id, d.pin) }); } cloudInitPass(nu.email, d.initPass); return Cloud.on ? `Usuario creado: ya puede ingresar con ${nu.email}` : "Usuario creado: ya puede ingresar"; } }),
   "user-edit": (el) => { const u = db.get("users", el.dataset.id); openModal("Editar usuario", userForm(u), { wide: true, submit: (f) => { const d = formData(f); const ov = {}; for (const [k, v] of Object.entries(d)) if (k.startsWith("ov:") && v !== "") ov[k.slice(3)] = v === "1";
       if (u.id === currentUser().id && !d.active) throw new Error("No puede desactivar su propio usuario"); if (d.pin && !/^\d{4,8}$/.test(d.pin)) throw new Error("El PIN debe tener de 4 a 8 dígitos"); saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active, overrides: STAFF_ROLES.includes(d.role) ? ov : {} }, u.id);
       if (d.pinClear) db.update("users", u.id, { pinHash: null }); else if (d.pin) db.update("users", u.id, { pinHash: pinHash(u.id, d.pin) }); cloudInitPass(d.email.trim(), d.initPass); return "Usuario actualizado"; } }); },
@@ -168,6 +157,7 @@ document.addEventListener("click", (ev) => {
   if (!el || el.disabled) return;
   if (el.dataset.act === "modal-bg") { if (ev.target === el) closeModal(); return; }   // no bloquear submits del modal
   const fn = A[el.dataset.act]; if (!fn) return;
+  if (UI.preview && !PREVIEW_OK.has(el.dataset.act)) { ev.preventDefault(); return toast("Es una vista previa: esta acción la hace el cliente", "warn"); }
   if (el.tagName !== "A" || el.dataset.act !== "notif-go") ev.preventDefault();
   try { const r = fn(el, ev); if (r && r.catch) r.catch((e) => toast(e.message || String(e), "err")); } catch (e) { toast(e.message, "err"); }
 });
@@ -202,11 +192,11 @@ document.addEventListener("submit", (ev) => {
   if (f.id === "modal-form" && modalSubmit) {
     try { const msg = modalSubmit(f); closeModal(); if (msg) toast(msg); render(); } catch (e) { toast(e.message, "err"); }
   } else if (f.id === "portal-ticket") {
-    run(() => createTicket(formData(f)), (t) => `Ticket #${t.number} creado. Te avisamos por email.`);
+    run(() => createTicket(formData(f)), (t) => `Recibimos tu pedido. Seguilo desde Soporte.`);
   }
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#dialog-root").innerHTML && $("#modal-root").innerHTML) closeModal(); });
-window.addEventListener("hashchange", () => { UI.search = ""; UI.notifOpen = false; $("#side")?.classList.remove("open"); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { UI.search = ""; UI.notifOpen = false; UI.preview = null; $("#side")?.classList.remove("open"); render(); window.scrollTo(0, 0); });
 window.addEventListener("resize", () => { if (route() === "monitor" && !isPortalUser()) rerenderIf(["monitor"], true); });
 window.addEventListener("storage", (e) => { if (!(typeof Cloud !== "undefined" && Cloud.on) && e.key === APP_KEY && e.newValue) { S = JSON.parse(e.newValue); render(); } });
 

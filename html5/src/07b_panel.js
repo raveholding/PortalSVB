@@ -1,0 +1,176 @@
+<script>
+/* ════════════════════ PANEL DEL EQUIPO · Resumen, Clientes, Ficha, Cobros y Sistemas ════════════════════ */
+const nombreDe = (c) => c.tradeName || c.legalName;
+const accion = (ic, t, attr) => `<${attr.startsWith("href") ? "a" : "button type=\"button\""} class="qa" ${attr}>${icon(ic)}<span>${t}</span></${attr.startsWith("href") ? "a" : "button"}>`;
+
+function pendientes() {
+  const p = []; const add = (n, t, d, go) => p.push({ n, t, d, go });
+  for (const r of S.resources.filter((r) => r.active)) { const i = info(r); if (i.status === "down") add(2, `${r.publicName || r.name}${r.clientId ? " · " + clientName(r.clientId) : ""} no funciona`, i.error || "No responde", "#/monitor?r=" + r.id); }
+  if (can("crm.read")) for (const c of S.clients.filter((c) => c.status === "active")) {
+    const e = subEstado(activeSub(c.id)), go = "#/cliente?id=" + c.id;
+    if (pagoInformado(c.id)) add(2, `${nombreDe(c)} avisó un pago`, "Confirmalo para correr el vencimiento", go);
+    else if (["gracia", "vencida"].includes(e.k)) add(e.k === "vencida" ? 2 : 1, `${nombreDe(c)}: plan vencido`, `Venció ${enDias(e.dias)}`, go);
+    else if (e.k === "porvencer") add(1, `${nombreDe(c)}: vence ${enDias(e.dias)}`, fmt.date(activeSub(c.id).vence) + " · " + fmt.money(subPrice(activeSub(c.id))), go);
+  }
+  if (can("tickets.read")) for (const t of S.tickets.filter((t) => ["open", "in_progress"].includes(t.status) && !t.subject.startsWith("Pago informado"))) { const late = new Date(t.slaDue) < Date.now(); if (late || t.priority === "urgent" || t.status === "open") add(late || t.priority === "urgent" ? 2 : 1, `Ticket ${tkNo(t)} · ${clientName(t.clientId)}`, t.subject + (late ? " · respuesta atrasada" : ""), "#/soporte"); }
+  if (can("docs.read")) for (const k of S.contracts.filter((k) => k.status === "signed" && !k.autoRenew && diasHasta(k.endDate) <= 30)) add(1, `Contrato de ${clientName(k.clientId)} vence ${enDias(diasHasta(k.endDate))}`, k.code, "#/documentos");
+  if (can("inbox.manage") && inboxUnread()) add(1, `${inboxUnread()} consulta${inboxUnread() > 1 ? "s" : ""} sin leer`, "Atención al público", "#/atencion");
+  return p.sort((a, b) => b.n - a.n);
+}
+
+function viewDashboard() {
+  const u = currentUser(), k = kpis(), p = pendientes(), act = S.clients.filter((c) => c.status === "active");
+  const deuda = act.filter((c) => ["vencida", "gracia", "suspendida"].includes(subEstado(activeSub(c.id)).k)).length;
+  const sinCargar = act.filter((c) => ["sinplan", "sinfecha"].includes(subEstado(activeSub(c.id)).k)).length;
+  return ph("Resumen", `Hola, ${esc(u.name.split(" ")[0])}`, p.length ? `Tenés ${p.length} ${p.length === 1 ? "tema" : "temas"} para ver.` : "Todo en orden por ahora.", sello()) +
+  `<div class="qas mb">
+    ${can("crm.read") ? accion("hr", "Clientes", 'href="#/clientes"') + accion("crm", "Cobros", 'href="#/cobros"') : ""}
+    ${can("monitor.read") ? accion("monitor", "Sistemas", 'href="#/monitor"') : ""}${can("tickets.read") ? accion("tickets", "Soporte", 'href="#/soporte"') : ""}
+    ${can("inbox.manage") ? accion("chat", "Atención", 'href="#/atencion"') : ""}${can("crm.write") ? accion("plus", "Nuevo cliente", 'data-act="client-new"') : ""}</div>
+  <div class="grid g4 mb">
+    ${kpi("Sistemas funcionando", `${k.resOk} de ${k.resTotal}`, k.resCount.down ? `${k.resCount.down} sin funcionar` : k.resCount.unknown ? `${k.resCount.unknown} sin revisar todavía` : "Sin caídas", k.resCount.down ? "crit" : "")}
+    ${kpi("Clientes activos", act.length, deuda ? `${deuda} con el plan vencido` : sinCargar ? `${sinCargar} sin plan o vencimiento cargado` : "Todos al día", deuda ? "warn" : "")}
+    ${kpi("Abonos por mes", fmt.money(k.mrr), "Suma de los planes activos")}
+    ${kpi("Tickets abiertos", k.openTickets, k.openTickets ? "" : "Nada pendiente")}</div>
+  <div class="grid g3">
+    ${card("Para resolver", `<ul class="list">${p.slice(0, 12).map((x) => `<li><a class="pend" href="${x.go}">${sdot(x.n === 2 ? "crit" : "warn")}<span class="grow"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></a></li>`).join("") || '<li class="empty">No hay nada pendiente</li>'}</ul>`, { cls: "span2" })}
+    ${card("Clientes", `<ul class="list">${act.map((c) => ({ c, h: salud(c.id) })).sort((a, b) => b.h.nivel - a.h.nivel).slice(0, 10).map(({ c, h }) => `<li><a class="pend" href="${can("crm.read") ? "#/cliente?id=" + c.id : "#/monitor"}">${sdot(h.tono)}<span class="grow"><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || "Sin problemas")}</small></span></a></li>`).join("") || '<li class="empty">Todavía no hay clientes activos</li>'}</ul>`, { action: can("crm.read") ? '<a class="small" href="#/clientes">Ver todos</a>' : "" })}
+  </div>`;
+}
+const sello = () => vigilanciaAlDia() ? `<span class="live"><i></i>Vigilancia 24/7 · última revisión ${fmt.rel(ESTADO.data.generado)}</span>` : `<span class="live off"><i></i>Vigilancia 24/7 sin datos recientes</span>`;
+
+/* ───── Clientes ───── */
+function viewClientes() {
+  const f = UI.cliFiltro ?? "activos";
+  const F = { activos: ["Activos", (c) => c.status === "active"], atencion: ["Para atender", (c, h) => c.status === "active" && h.nivel > 0], leads: ["Prospectos", (c) => c.status === "lead"], todos: ["Todos", () => true] };
+  const filas = S.clients.map((c) => ({ c, h: salud(c.id) })); const L = filas.filter((x) => F[f][1](x.c, x.h)).sort((a, b) => b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
+  return ph("Clientes", "Clientes Vincular Business", "El estado de cada cliente: su sistema, su plan y lo que necesita.", can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "") +
+  `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>`).join("")}</div>
+    <input class="in" style="max-width:260px" data-filtra="#cli-tabla tbody tr" placeholder="Filtrar por nombre o rubro" aria-label="Filtrar clientes"></div>
+  <div class="card"><div class="tw"><table class="resp" id="cli-tabla"><thead><tr><th>Cliente</th><th>Sistema</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
+  ${L.map(({ c, h }) => { const s = activeSub(c.id), e = subEstado(s), rs = S.resources.filter((r) => r.active && r.clientId === c.id); const v = rs.map((r) => info(r).version).find(Boolean); const malos = rs.filter((r) => info(r).status === "down").length;
+    return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small></span></a></td>
+      <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
+      <td data-l="Plan">${s ? `<span class="t">${esc(planOf(s)?.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : '<span class="subtle">Sin plan</span>'}</td>
+      <td data-l="Vence">${s?.vence ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td>
+      <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`;
+}
+
+/* ───── Ficha completa ───── */
+function viewCliente() {
+  const id = routeParam("id"), c = db.get("clients", id);
+  if (!c) return ph("Clientes", "Cliente no encontrado", "Puede que se haya borrado.", '<a class="btn outline" href="#/clientes">Volver a Clientes</a>');
+  const s = activeSub(id), p = planOf(s), e = subEstado(s), h = salud(id), bill = can("billing.manage"), pi = pagoInformado(id);
+  const rs = S.resources.filter((r) => r.active && r.clientId === id), tks = S.tickets.filter((t) => t.clientId === id).sort((a, b) => b.at.localeCompare(a.at));
+  const ks = S.contracts.filter((k) => k.clientId === id), us = S.users.filter((u) => u.clientId === id), ints = S.interactions.filter((i) => i.clientId === id).sort((a, b) => b.at.localeCompare(a.at));
+  const docs = S.documents.filter((d) => d.clientId === id).slice(-6).reverse();
+  const dato = (l, v) => v ? `<div><span>${l}</span>${v}</div>` : "";
+  return `<a class="small volver" href="#/clientes">← Clientes</a>` + ph(mapPill(CLIENT_STATUS, c.status), esc(nombreDe(c)), h.motivos.length ? h.motivos.map(esc).join(" · ") : "Sin problemas",
+    `${waBtn(c, s)}${c.web ? `<a class="btn outline" href="${esc(c.web)}" target="_blank" rel="noopener">${icon("eye")}Abrir su sistema</a>` : ""}${btn("Ver como cliente", "cli-preview", { data: { id } })}${can("crm.write") ? btn("Editar", "client-edit", { data: { id } }) : ""}`) +
+  `<div class="grid g3 ficha"><div class="grid span2" style="align-content:start">
+    ${card("Sistemas", rs.length ? `<ul class="list">${rs.map((r) => filaSistema(r)).join("")}</ul>` : `<div class="empty">Todavía no tiene sistemas cargados</div>`, { action: can("monitor.manage") ? btn("Agregar", "res-new", { sm: true, ic: "plus", data: { cid: id } }) : "" })}
+    ${can("tickets.read") ? card("Tickets", `<ul class="list">${tks.slice(0, 8).map((t) => `<li class="row" style="cursor:pointer" data-act="tk-open" data-id="${t.id}"><span class="grow"><b class="small">${esc(t.subject)}</b><small class="xs subtle"> · ${tkNo(t)} · ${fmt.rel(t.at)}</small></span>${mapPill(TICKET_STATUS, t.status)}</li>`).join("") || '<li class="empty">Sin tickets</li>'}</ul>`, { action: can("tickets.manage") ? btn("Nuevo", "tk-new", { sm: true, ic: "plus", data: { cid: id } }) : "" }) : ""}
+    ${card("Historial", `<ul class="list">${ints.slice(0, 12).map((i) => `<li><div class="row"><b class="small grow">${esc(i.subject)}</b><span class="xs subtle">${INT_KIND[i.kind] || ""} · ${esc(userName(i.userId))} · ${fmt.rel(i.at)}</span></div>${i.body ? `<div class="small muted">${esc(i.body)}</div>` : ""}</li>`).join("") || '<li class="empty">Sin contactos registrados</li>'}</ul>`, { action: can("crm.write") ? btn("Registrar contacto", "ci-new", { sm: true, data: { id } }) : "" })}
+  </div><div class="grid" style="align-content:start">
+    ${card("Plan y vencimiento", `<div class="card-b">${s ? `<div class="row between"><b style="font-size:17px">${esc(p?.name)}</b>${mapPill(SUB_EST, e.k)}</div>
+        <div class="datos"><div><span>Abono</span>${fmt.money(subPrice(s))} por mes</div><div><span>Vence</span>${s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
+        ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
+        ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}`
+      : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
+    ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${u.active ? pill("ok", "Activo") : pill("", "Inactivo")}</li>`).join("") || '<li class="empty">Todavía no puede entrar al portal</li>'}</ul>`, { action: can("settings.manage") ? btn("Dar acceso", "user-new", { sm: true, data: { cid: id } }) : "" })}
+    ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc(c.systemName))}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
+    ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
+    ${docs.length ? card("Comprobantes", `<ul class="list">${docs.map((d) => `<li class="row small"><span class="grow">${docLabel(d)}<div class="xs subtle">${fmt.date(d.issuedAt)}</div></span><b>${fmt.money(d.total)}</b>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`).join("")}</ul>`) : ""}
+  </div></div>`;
+}
+function filaSistema(r) {
+  const i = info(r), g = can("monitor.manage") && !isPortalUser() && !UI.preview;
+  return `<li><div class="row wrap">${sdot(HEALTH[i.status][0], i.status === "down")}<span class="grow"><b class="small">${esc(r.publicName || r.name)}</b><div class="xs subtle">${i.version ? "V" + esc(i.version) + (g && atrasada(i.version) ? ` (última: V${ultimaVB()})` : "") + " · " : ""}${i.actualizado ? "actualizado " + fmt.rel(i.actualizado) + " · " : ""}revisado ${fmt.rel(i.last)}</div></span>
+    ${i.up != null ? `<span class="xs subtle num">${pct(i.up)}</span>` : ""}${mapPill(HEALTH, i.status, false)}${g ? btn("", "res-edit", { sm: true, tone: "ghost", ic: "settings", data: { id: r.id } }).replace("<button", '<button aria-label="Editar sistema"') : ""}</div>${tira30(i)}</li>`;
+}
+
+/* ───── Vencimientos y cobros ───── */
+function viewCobros() {
+  const L = S.clients.filter((c) => c.status === "active").map((c) => { const s = activeSub(c.id); return { c, s, e: subEstado(s), pi: pagoInformado(c.id) }; })
+    .sort((a, b) => !!b.pi - !!a.pi || (a.s?.vence ?? "9999").localeCompare(b.s?.vence ?? "9999"));
+  const n = (...k) => L.filter((x) => k.includes(x.e.k)), bill = can("billing.manage"), tot = (a) => fmt.money(a.reduce((t, x) => t + subPrice(x.s), 0));
+  const ven = n("vencida", "gracia"), por = n("porvencer");
+  return ph("Cobros", "Vencimientos y cobros", "Quién vence, quién avisó un pago y a quién escribirle.", bill ? btn("Planes y precios", "plans", { ic: "settings" }) : "") +
+  `<div class="grid g4 mb">${kpi("Pagos para confirmar", L.filter((x) => x.pi).length, "", L.some((x) => x.pi) ? "warn" : "")}${kpi("Vencidos", ven.length, ven.length ? tot(ven) : "", ven.length ? "crit" : "")}${kpi("Vencen en 10 días", por.length, por.length ? tot(por) : "", por.length ? "warn" : "")}${kpi("Al día", n("aldia", "prueba").length)}</div>
+  <div class="card"><div class="tw"><table class="resp"><thead><tr><th>Cliente</th><th>Plan</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody>${L.map(({ c, s, e, pi }) => `<tr>
+    <td><a class="t" href="#/cliente?id=${c.id}">${esc(nombreDe(c))}</a>${pi ? `<div class="s t-warn">Avisó un pago ${fmt.rel(pi.at)}</div>` : ""}</td><td data-l="Plan">${s ? `<span class="t">${esc(planOf(s)?.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : '<span class="subtle">Sin plan</span>'}</td>
+    <td data-l="Vence">${s?.vence ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td><td data-l="Estado">${mapPill(SUB_EST, e.k)}</td>
+    <td class="right nowrap">${["porvencer", "gracia", "vencida", "suspendida"].includes(e.k) ? waBtn(c, s, "Avisar") : ""} ${bill ? (!s ? btn("Cargar plan", "sub-alta", { sm: true, data: { id: c.id } }) : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { sm: true, tone: pi ? "primary" : "outline", data: { id: s.id } })) : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">Todavía no hay clientes activos</td></tr>'}</tbody></table></div></div>`;
+}
+
+/* ───── Sistemas ───── */
+function viewMonitor() {
+  const g = UI.sisGrupo ?? "todos", all = S.resources.filter((r) => r.active), manage = can("monitor.manage"), falt = manage ? sistemasFaltantes() : [], k = kpis();
+  const orden = { down: 0, degraded: 1, unknown: 2, maintenance: 3, operational: 4 };
+  const L = all.filter((r) => g === "todos" || grupoDe(r) === g).sort((a, b) => orden[info(a).status] - orden[info(b).status] || (a.publicName || a.name).localeCompare(b.publicName || b.name));
+  const sel = db.get("resources", routeParam("r") || UI.monitorRes), si = sel && info(sel), alerts = [...S.alerts].sort((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 20), samples = sel ? S.samples[sel.id] ?? [] : [];
+  if (sel) { UI.monitorRes = sel.id; afterHooks.push(() => drawChart($("#chart"), samples, { key: "lat", warn: 3000, crit: 6000, unit: "ms", max: null })); }
+  return ph("Sistemas", "Sistemas de clientes y propios", "Si funcionan, qué versión tienen y cuándo se actualizaron.", sello() + (manage ? btn("Revisar ahora", "sis-revisar") + btn("Agregar sistema", "res-new", { tone: "primary", ic: "plus" }) : "")) +
+  (falt.length ? `<div class="notice row between wrap"><span>Hay ${falt.length} sistemas publicados que todavía no están en el portal (${falt.filter((x) => x.grupo === "demo").length} son demos).</span>${btn("Elegir cuáles agregar", "sis-importar", { sm: true })}</div>` : "") +
+  `<div class="grid g4 mb">${kpi("Funcionan", k.resCount.operational ?? 0)}${kpi("Lentos", k.resCount.degraded ?? 0, "", k.resCount.degraded ? "warn" : "")}${kpi("No funcionan", k.resCount.down ?? 0, "", k.resCount.down ? "crit" : "")}${kpi("Última versión VB", ultimaVB() ? "V" + ultimaVB() : "—", ((n) => n ? `${n} ${n === 1 ? "sistema tiene" : "sistemas tienen"} una anterior` : "")(all.filter((r) => atrasada(info(r).version)).length))}</div>
+  <div class="row wrap mb between"><div class="tabs">${[["todos", "Todos"], ...Object.entries(GRUPOS)].map(([id, l]) => `<button data-act="sis-grupo" data-id="${id}" class="${id === g ? "on" : ""}">${l} ${id === "todos" ? all.length : all.filter((r) => grupoDe(r) === id).length}</button>`).join("")}</div>
+    <input class="in" style="max-width:260px" data-filtra="#sis-tabla tbody tr" placeholder="Filtrar sistemas" aria-label="Filtrar sistemas"></div>
+  <div class="grid g3"><div class="card span2"><div class="tw"><table class="resp" id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map((r) => { const i = info(r);
+    return `<tr class="${r.id === sel?.id ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${r.id}">${esc(r.publicName || r.name)}</a><div class="s">${esc(r.clientId ? clientName(r.clientId) : GRUPOS[grupoDe(r)])}</div></td>
+    <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${i.version ? `<span class="t">V${esc(i.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${i.actualizado ? fmt.rel(i.actualizado) : ""}</div></td>
+    <td data-l="30 días" class="num">${pct(i.up)}</td><td class="right nowrap">${isHttpRes(r) ? `<a class="btn sm ghost" href="${esc(r.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(r.publicName || r.name)}">${icon("eye")}</a>` : ""}${manage ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
+  <div class="grid" style="align-content:start">
+    ${sel ? card(esc(sel.publicName || sel.name), `<div class="card-b"><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
+    ${card("Alertas", `<ul class="list" style="max-height:420px;overflow:auto">${alerts.map((a) => `<li style="${a.status === "resolved" ? "opacity:.6" : ""}"><div class="row">${mapPill(SEV, a.severity)}<span class="xs subtle" style="margin-left:auto">${fmt.rel(a.openedAt)}</span></div><div class="small" style="margin-top:6px">${esc(a.title)}</div><div class="row between xs subtle"><span>${a.status === "resolved" ? "Resuelta " + fmt.rel(a.resolvedAt) : a.status === "acknowledged" ? "La tomó " + esc(userName(a.ackBy)) : "Abierta"}</span>${manage && a.status === "open" ? btn("Tomar", "ack", { sm: true, data: { id: a.id } }) : ""}</div></li>`).join("") || '<li class="empty">Sin alertas</li>'}</ul>`, { action: manage ? btn("Reglas", "rules", { sm: true, tone: "ghost" }) : "" })}
+  </div></div>`;
+}
+function sistemaForm(r = {}) {
+  return `<div class="fgrid">${field("Nombre *", `<input class="in" name="publicName" value="${esc(r.publicName || r.name)}" placeholder="Sistema del taller">`, "Así lo ve el cliente en su portal.")}
+    ${field("Dirección (https://…) *", `<input class="in" name="endpoint" type="url" value="${esc(r.endpoint)}">`)}
+    ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Ninguno"], ...S.clients.map((c) => [c.id, nombreDe(c)])], r.clientId)}</select>`)}
+    ${field("Grupo, si no es de un cliente", `<select class="in" name="grupo">${opts([["propio", "Propio"], ["sinasignar", "Sin asignar"], ["demo", "Demo"]], r.grupo)}</select>`)}
+    ${field("Tipo", `<select class="in" name="kind">${opts([["website", "Sistema o sitio web"], ["supabase_project", "Base de datos en la nube"], ["api", "API"], ["server", "Servidor"], ["database", "Base de datos"], ["worker", "Proceso"]], r.kind)}</select>`)}</div>
+    ${r.id ? "" : '<p class="xs subtle">Para que quede vigilado 24/7, su dirección también tiene que estar en monitor/sistemas.json. Si no, se revisa mientras el portal esté abierto.</p>'}`;
+}
+function leerSistema(f) {
+  need("monitor.manage"); const d = formData(f); d.publicName = d.publicName.trim(); d.endpoint = d.endpoint.trim();
+  if (d.publicName.length < 2) throw new Error("Poné el nombre del sistema"); if (!/^https:\/\/[^\s]+\.[^\s]+/.test(d.endpoint)) throw new Error("La dirección tiene que empezar con https://");
+  return { ...d, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo, name: d.publicName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-") };
+}
+
+/* ───── Acciones ───── */
+function subForm(s, cid) {
+  const c = db.get("clients", cid);
+  return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === s?.planId).map((p) => [p.id, `${p.name} · ${fmt.money(p.price)}`]), s?.planId)}</select>`)}
+    ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${s?.priceOverride ?? ""}">`, "Vacío: usa el precio del plan.")}
+    ${field("Vence", `<input class="in" type="date" name="vence" value="${s ? s.vence || "" : sumarMeses(todayISO(), 1)}">`)}
+    <label class="row small muted" style="margin-top:22px"><input type="checkbox" name="trial" ${s?.trial ? "checked" : ""}> Es una prueba gratis</label></div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
+}
+const leerSub = (f) => { need("billing.manage"); const d = formData(f); if (!d.planId) throw new Error("Elegí un plan"); return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial }; };
+Object.assign(A, {
+  "cli-filtro": (el) => { UI.cliFiltro = el.dataset.id; render(); }, "sis-grupo": (el) => { UI.sisGrupo = el.dataset.id; render(); },
+  "cli-preview": (el) => { UI.preview = el.dataset.id; UI.ptab = "inicio"; render(); window.scrollTo(0, 0); }, "cli-preview-fin": () => { UI.preview = null; render(); },
+  "ci-new": (el) => openModal("Registrar contacto", `<div class="fgrid">${field("Tipo", `<select class="in" id="ci-kind">${opts(Object.entries(INT_KIND).filter(([k]) => k !== "ticket"))}</select>`)}${field("Asunto", `<input class="in" id="ci-subject">`)}${field("Detalle", `<textarea class="in" id="ci-body" rows="3"></textarea>`, "", "full")}</div>`, { footer: `<div class="modal-f">${btn("Guardar", "ci-add", { tone: "primary", data: { id: el.dataset.id } })}</div>` }),
+  "sub-alta": (el) => { const cid = el.dataset.id; openModal("Cargar plan", subForm(null, cid), { submit: (f) => { const d = leerSub(f); const s = createSubscription(cid, d.planId, d.priceOverride); db.update("subscriptions", s.id, { vence: d.vence, trial: d.trial }); return "Plan cargado"; } }); },
+  "sub-editar": (el) => { const s = db.get("subscriptions", el.dataset.id); openModal("Editar plan", subForm(s, s.clientId), { submit: (f) => { const d = leerSub(f); if (d.planId !== s.planId) changePlan(s.id, d.planId); db.update("subscriptions", s.id, { priceOverride: d.priceOverride, vence: d.vence, trial: d.trial }); return "Plan actualizado"; } }); },
+  "sub-susp": async (el) => { const s = db.get("subscriptions", el.dataset.id), sus = s.status === "suspended"; if (!(await ask(sus ? "El cliente vuelve a figurar activo en su portal." : "En el portal, el cliente va a ver el servicio como suspendido. Esto no apaga su sistema ni borra sus datos.", { title: sus ? "Reactivar servicio" : "Suspender servicio", ok: sus ? "Reactivar" : "Suspender", danger: !sus }))) return; run(() => { need("billing.manage"); db.update("subscriptions", s.id, { status: sus ? "active" : "suspended" }); }, sus ? "Servicio reactivado" : "Servicio suspendido"); },
+  "sub-pago": (el) => { const s = db.get("subscriptions", el.dataset.id), precio = subPrice(s), desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), caja = can("pos.operate") && !!openSessionOf();
+    const calc = (n) => { const x = PERIODOS.find((q) => q[0] === n); return Math.round(precio * n * (1 - x[2])); };
+    openModal(`Registrar pago · ${esc(clientName(s.clientId))}`, `<div class="fgrid">${field("Período que paga", `<select class="in" name="meses">${PERIODOS.map(([n, l, d]) => `<option value="${n}" data-vence="${sumarMeses(desde, n)}" data-total="${calc(n)}">${l}${d ? ` (${d * 100} % de descuento)` : ""}</option>`).join("")}</select>`)}
+      ${field("Nuevo vencimiento", `<input class="in" type="date" name="vence" value="${sumarMeses(desde, 1)}">`)}${field("Importe", `<input class="in num" type="number" min="0" step="0.01" name="amount" value="${calc(1)}">`)}${field("Medio de pago", `<select class="in" name="method">${opts(Object.entries(METHODS), "transfer")}</select>`)}</div>
+      <label class="row small"><input type="checkbox" name="recibo" ${caja ? "checked" : "disabled"}> Emitir recibo en la caja</label><p class="xs subtle" style="margin-top:6px">${caja ? "El cliente ve el recibo en su portal." : "La caja está cerrada: se corre el vencimiento, pero el pago no figura en Caja ni en el portal como recibo."}</p>`, {
+      submitLabel: "Registrar pago", submit: (f) => { const d = formData(f); const doc = registrarPago(s.id, { vence: d.vence, amount: Number(d.amount), method: d.method, recibo: !!d.recibo, detalle: `${planOf(s)?.name || "Abono"} · ${PERIODOS.find((q) => q[0] === +d.meses)[1]}` }); return `Pago registrado${doc ? " · " + docLabel(doc) : ""}`; } });
+    const sel = $("#modal-form [name=meses]"); sel.onchange = () => { const o = sel.selectedOptions[0]; $("#modal-form [name=vence]").value = o.dataset.vence; $("#modal-form [name=amount]").value = o.dataset.total; }; },
+  "plans-web": async () => { if (!(await ask("Se cargan Base, Crecer, Pro y Total con los precios mensuales de la web. Los planes anteriores se conservan sólo si algún cliente los usa.", { title: "Usar los planes de la web", ok: "Usar estos planes" }))) return; run(() => { need("billing.manage");
+    for (const p of PLANES_WEB) db.get("plans", p.id) ? db.update("plans", p.id, { ...p, active: true }) : db.insert("plans", { ...p, active: true });
+    for (const p of S.plans) if (!PLANES_WEB.some((x) => x.id === p.id) && !S.subscriptions.some((s) => s.planId === p.id && s.status !== "canceled")) db.update("plans", p.id, { active: false }); closeModal(); }, "Planes actualizados"); },
+  "sis-revisar": async (el) => { el.disabled = true; await cargarEstado(true); startMonitor(); toast(vigilanciaAlDia() ? "Estado actualizado" : "Sin datos de la vigilancia 24/7: se revisa desde este equipo", vigilanciaAlDia() ? "ok" : "warn"); render(); },
+  "sis-importar": () => { const L = sistemasFaltantes(); openModal("Agregar sistemas publicados", Object.entries(GRUPOS).map(([g, l]) => { const x = L.filter((s) => s.grupo === g); return x.length ? `<div class="eyebrow" style="margin:10px 0 6px">${l}</div>${x.map((s) => `<label class="row" style="padding:7px 0"><input type="checkbox" name="s" value="${esc(s.url)}" checked><span>${esc(s.nombre)}</span></label>`).join("")}` : ""; }).join("") + '<p class="xs subtle" style="margin-top:12px">Después podés asignar cada uno a su cliente con «Editar».</p>', { submitLabel: "Agregar", submit: (f) => { need("monitor.manage"); const q = new FormData(f).getAll("s"); const v = L.filter((s) => q.includes(s.url)); if (!v.length) throw new Error("Elegí al menos uno");
+    for (const s of v) altaSistema({ name: s.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-"), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url }); setTimeout(startMonitor, 50); return `${v.length} sistemas agregados`; } }); },
+  "res-new": (el) => openModal("Agregar sistema", sistemaForm({ clientId: el.dataset.cid }), { submit: (f) => { altaSistema(leerSistema(f)); setTimeout(startMonitor, 50); return "Sistema agregado"; } }),
+  "res-edit": (el) => { const r = db.get("resources", el.dataset.id); openModal("Editar sistema", sistemaForm(r), { submit: (f) => { const d = leerSistema(f); db.update("resources", r.id, { ...d, name: r.name }); setTimeout(startMonitor, 50); return "Sistema actualizado"; }, footer: `<div class="modal-f">${btn("Quitar del portal", "res-del", { tone: "danger", data: { id: r.id } })}<span class="grow"></span><button class="btn primary" type="submit">Guardar</button></div>` }); },
+  "res-del": async (el) => { const id = el.dataset.id; if (!(await ask("Deja de figurar en el portal y de revisarse. El sistema en sí no se toca.", { title: "Quitar sistema", ok: "Quitar", danger: true }))) return; run(() => { need("monitor.manage"); resolveAlerts("hb:" + id); db.update("resources", id, { active: false }); closeModal(); }, "Sistema quitado"); },
+});
+/* filtro instantáneo de tablas, sin redibujar */
+document.addEventListener("input", (ev) => { const q = ev.target.dataset?.filtra; if (!q) return; const v = ev.target.value.toLowerCase(); $$(q).forEach((tr) => { tr.hidden = !tr.textContent.toLowerCase().includes(v); }); });
+</script>

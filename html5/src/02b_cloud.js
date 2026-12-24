@@ -17,7 +17,7 @@ const FIREBASE_CONFIG = {
 };
 /* Administradores raíz (también figuran en firestore.rules): pueden inicializar el sistema. */
 const SUPERADMINS = ["vincularbusiness@gmail.com", "raveholding@gmail.com"];
-const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications"];
+const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate"];
 const PORTAL_READ = ["clients", "subscriptions", "contracts", "contractVersions", "documents", "resources", "tickets", "ticketMessages"];
 const PORTAL_WRITE = ["tickets", "ticketMessages", "notifications"];
 const LOCAL_FIELDS = { resources: ["lastBeat", "fails"] };
@@ -44,6 +44,8 @@ function emptyState() {
   return s;
 }
 function cidOf(c, row) {
+  // Lo interno del equipo nunca lleva la empresa: así el portal del cliente no lo puede leer ni pidiéndolo a mano.
+  if (c === "clientPrivate" || (c === "ticketMessages" && row.internal)) return null;
   if (c === "clients") return row.id;
   if (row.clientId) return row.clientId;
   if (c === "ticketMessages") return S.tickets.find((t) => t.id === row.ticketId)?.clientId ?? null;
@@ -113,18 +115,31 @@ async function cloudUser(u) {
   if (!me && Cloud.superadmin) {
     me = db.insert("users", { name: u.displayName || Cloud.email.split("@")[0], email: Cloud.email, role: "owner", clientId: null, overrides: {}, active: true });
   }
+  // El portal no descarga la lista de usuarios: el cliente entra con SU propio registro.
+  if (!me && Cloud.portal && Cloud.cid) me = await portalUser(m);
   if (!me || me.active === false) { Cloud.phase = "pending"; render(); return; }
   if (Cloud.superadmin && me.role !== "owner") me.role = "owner";
   S.session.userId = me.id;
   Cloud.ready = true; Cloud.phase = "ready";
   window.__svbStarted = true;
   audit("LOGIN", "users", me.id, null, { role: me.role, via: u.providerData?.[0]?.providerId || "password" });
+  if (Cloud.staff) migrarPrivado();
   cloudPush();
   if (Cloud.staff) { leaderLoop(); try { processExpirations(); } catch (e) { console.error(e); } }
   startMonitor();
   if (!location.hash || location.hash === "#" || location.hash.startsWith("#/acceso")) location.hash = isPortalUser() ? "" : "#/dashboard";
   render();
   inboxListen();
+}
+
+async function portalUser(m) {
+  const { fs } = Cloud.fb; let row = null;
+  try {
+    const q = await fs.getDocs(fs.query(fs.collection(Cloud.db, colRef("users")), fs.where("_cid", "==", Cloud.cid)));
+    row = q.docs.map((d) => d.data()).find((d) => (d.email || "").toLowerCase() === Cloud.email) || null;
+  } catch (e) { console.warn("Usuario del portal", e.message); }
+  const u = { id: row?.id || "m:" + Cloud.email, name: row?.name || m.name || Cloud.email.split("@")[0], email: Cloud.email, role: m.role, clientId: m.clientId, overrides: {}, active: m.active !== false };
+  S.users.push(u); return u;
 }
 
 /* Primera vez: crea la configuración y carga los clientes iniciales */
@@ -198,16 +213,26 @@ function applySnap(c, snap) {
     const d = ch.doc.data(); delete d._cid; delete d._by; delete d._at;
     const j = JSON.stringify(d);
     if (last.get(id) === j) continue;
-    last.set(id, j);
+    // notas internas viejas que se guardaron a nombre de la empresa: se vuelven a subir sin ella
+    const expuesta = Cloud.staff && c === "ticketMessages" && d.internal && ch.doc.data()._cid;
+    last.set(id, expuesta ? "" : j); if (expuesta) cloudSchedule();
     const i = S[c].findIndex((x) => x.id === id);
     if (i >= 0) { const keep = {}; for (const k of LOCAL_FIELDS[c] ?? []) if (S[c][i][k] !== undefined) keep[k] = S[c][i][k]; S[c][i] = Object.assign(d, keep); }
     else S[c].push(d);
     changed = true;
   }
   if (changed) {
+    if (c === "notifications" || c === "tickets") pendientesDelPortal();
     if (c === "notifications") S.notifications.sort((a, b) => String(b.at).localeCompare(String(a.at)));
     remoteRender();
   }
+}
+
+/* Lo que crea un cliente desde su portal lo completa el equipo líder: número correlativo del ticket y aviso por Telegram. */
+function pendientesDelPortal() {
+  if (!Cloud.ready || !Cloud.leader) return;
+  for (const t of S.tickets.filter((t) => t.number == null).sort((a, b) => a.at.localeCompare(b.at))) db.update("tickets", t.id, { number: S.tickets.reduce((a, x) => Math.max(a, x.number || 0), 0) + 1 }, { silent: true });
+  for (const n of S.notifications.filter((n) => n.tg)) { n.tg = false; save(); if (Date.now() - new Date(n.at) < 864e5) sendTelegram(n.severity, n.title + (n.body ? "\n" + n.body : "")); }
 }
 
 let rrTimer = null;
@@ -288,6 +313,7 @@ function leaderLoop() {
       const mine = !d || d.device === Cloud.device || Date.now() - (d.beat || 0) > 150000;
       if (mine) await fs.setDoc(ref, { device: Cloud.device, beat: Date.now(), by: Cloud.email });
       if (mine !== Cloud.leader) { Cloud.leader = mine; if (mine) startMonitor(); }
+      if (mine) pendientesDelPortal();
     } catch (e) { console.warn("líder", e.message); }
   };
   tick(); clearInterval(Cloud.leaderTimer); Cloud.leaderTimer = setInterval(tick, 60000);

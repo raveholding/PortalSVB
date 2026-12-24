@@ -12,6 +12,7 @@ function strHash(t) { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < t.leng
 function notify({ kind, title, body = "", link = "", dedupe = null, severity = "info", telegram = false }) {
   if (dedupe && S.notifications.some((n) => n.dedupe === dedupe)) return null;
   const n = { id: dedupe ? "n_" + strHash(dedupe) : uid(), kind, title, body, link, dedupe, severity, at: nowISO(), read: false };
+  if (telegram && typeof Cloud !== "undefined" && Cloud.on && Cloud.portal) n.tg = true;   // lo envía el equipo líder
   S.notifications.unshift(n); S.notifications = S.notifications.slice(0, 200); save();
   if (telegram) sendTelegram(severity, `${title}${body ? "\n" + body : ""}`);
   return n;
@@ -224,6 +225,7 @@ function signContract(id, signedBy) {
 }
 function processExpirations() {
   const today = todayISO();
+  avisarVencimientos();
   for (const c of S.contracts.filter((c) => c.status === "signed" && c.endDate)) {
     if (c.endDate < today) {
       if (c.autoRenew) { db.update("contracts", c.id, { endDate: addDays(c.endDate, 365) }, { silent: false }); notify({ kind: "contract", title: `Contrato ${c.code} renovado automáticamente`, body: clientName(c.clientId), link: "#/documentos" }); }
@@ -237,8 +239,19 @@ function processExpirations() {
 }
 
 /* ───────── CRM / SUSCRIPCIONES ───────── */
+/* Las notas internas del cliente van aparte: el portal del cliente lee su ficha, pero nunca esta tabla. */
+const notasDe = (cid) => S.clientPrivate?.find((x) => x.id === cid)?.notes || "";
+function setNotas(cid, notes) {
+  const r = S.clientPrivate.find((x) => x.id === cid); notes = notes || "";
+  if (r) { if (r.notes !== notes) db.update("clientPrivate", cid, { notes }); } else if (notes) db.insert("clientPrivate", { id: cid, notes });
+}
+function migrarPrivado() {
+  if (!S.clientPrivate) S.clientPrivate = [];
+  for (const c of S.clients) if ("notes" in c) { if (c.notes && !notasDe(c.id)) S.clientPrivate.push({ id: c.id, createdAt: nowISO(), notes: c.notes }); delete c.notes; }
+}
 function saveClient(data, id = null) {
   need("crm.write");
+  if ("notes" in data) { const { notes, ...resto } = data; const c = saveClient(resto, id); setNotas(c.id, notes); return c; }
   if (!data.legalName || data.legalName.length < 2) throw new Error("Razón social requerida");
   if (data.taxId && !/^\d{2}-?\d{8}-?\d$/.test(data.taxId)) throw new Error("CUIT inválido (formato 30-12345678-9)");
   if (data.taxId && S.clients.some((c) => c.taxId === data.taxId && c.id !== id)) throw new Error("Ya existe un cliente con ese CUIT");
@@ -404,6 +417,7 @@ function deploySite(siteId) {
 }
 
 /* ───────── TICKETS ───────── */
+const tkNo = (t) => t.number == null ? "nuevo" : "#" + t.number;
 const SLA_HOURS = { urgent: 4, high: 24, normal: 72, low: 120 };
 function createTicket({ clientId, subject, description, category = "general", priority = "normal" }) {
   const u = currentUser();
@@ -411,9 +425,10 @@ function createTicket({ clientId, subject, description, category = "general", pr
   else need("tickets.manage");
   if (!subject || subject.trim().length < 3) throw new Error("Asunto demasiado corto");
   if (!description || description.trim().length < 10) throw new Error("Describa el problema con más detalle (mín. 10 caracteres)");
-  const number = (S.tickets.reduce((a, t) => Math.max(a, t.number), 0)) + 1;
+  // Desde el portal sólo se ven los tickets propios: el número correlativo lo asigna el equipo.
+  const number = typeof Cloud !== "undefined" && Cloud.on && Cloud.portal ? null : S.tickets.reduce((a, t) => Math.max(a, t.number || 0), 0) + 1;
   const t = db.insert("tickets", { number, clientId, subject: subject.trim(), description: description.trim(), category, priority, status: "open", openedBy: u.id, assignedTo: null, at: nowISO(), slaDue: new Date(Date.now() + SLA_HOURS[priority] * 3600e3).toISOString() });
-  notify({ kind: "ticket", title: `Ticket #${number} · ${clientName(clientId)}`, body: subject, severity: priority === "urgent" ? "critical" : priority === "high" ? "warning" : "info", telegram: true, link: "#/soporte" });
+  notify({ kind: "ticket", title: `Ticket ${tkNo(t)} · ${clientName(clientId)}`.replace("  ", " "), body: subject, severity: priority === "urgent" ? "critical" : priority === "high" ? "warning" : "info", telegram: true, link: "#/soporte" });
   return t;
 }
 function addTicketMessage(ticketId, body, internal = false) {
@@ -468,8 +483,8 @@ function kpis() {
     openTickets: S.tickets.filter((t) => ["open", "in_progress", "waiting_client"].includes(t.status)).length,
     expiring: S.contracts.filter((c) => c.status === "signed" && c.endDate && fmt.daysUntil(c.endDate) <= 30).length,
     leads7: S.leads.filter((l) => Date.now() - new Date(l.at) < 7 * 864e5).length,
-    resTotal: res.length, resOk: res.filter((r) => r.status === "operational").length,
-    resCount: res.reduce((a, r) => (a[r.status] = (a[r.status] ?? 0) + 1, a), {}),
+    resTotal: res.length, resOk: res.filter((r) => info(r).status === "operational").length,
+    resCount: res.reduce((a, r) => ((s) => (a[s] = (a[s] ?? 0) + 1, a))(info(r).status), {}),
   };
 }
 </script>

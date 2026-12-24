@@ -120,7 +120,7 @@ function printClientFicha(id) {
     <h2>Sistemas y servicios</h2>
     <table><thead><tr><th>Servicio</th><th>Tipo</th><th>Dirección</th><th>Estado</th></tr></thead><tbody>
       ${res.length ? res.map((r) => `<tr><td><b>${esc(r.publicName || r.name)}</b></td><td>${esc(r.kind)}</td><td>${esc(r.endpoint || "")}</td><td>${r.status === "operational" ? "En línea" : esc(r.status || "")}</td></tr>`).join("") : `<tr><td colspan="4" class="mut">Sin sistemas cargados</td></tr>`}</tbody></table>
-    ${c.notes ? `<h2>Notas</h2><p>${esc(c.notes)}</p>` : ""}
+    
     <h2>Historial reciente</h2>
     <table><thead><tr><th>Fecha</th><th>Tipo</th><th>Asunto</th></tr></thead><tbody>
       ${ints.length ? ints.map((i) => `<tr><td>${fmt.date(i.at)}</td><td>${esc(INT_KIND[i.kind] || i.kind)}</td><td>${esc(i.subject)}${i.body ? `<br><span class="mut">${esc(i.body)}</span>` : ""}</td></tr>`).join("") : `<tr><td colspan="3" class="mut">Sin registros</td></tr>`}</tbody></table>
