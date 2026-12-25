@@ -43,6 +43,7 @@ const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asigna
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
 const SISTEMAS_VB = /*SISTEMAS*/[];
 const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
+const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }

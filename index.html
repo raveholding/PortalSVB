@@ -1579,19 +1579,20 @@ function realState({ ownerName, ownerEmail }) {
     C("c-almacenrave", { legalName: "RAVE Holding", tradeName: "Almacén RAVE", taxCondition: "RI", email: "raveholding@gmail.com", phone: "", industry: "Almacén · bebidas y tabaco", web: "https://raveholding.github.io/AlmacenRAVE/", notes: "Sistema VB 26F: POS, stock, caja, Club RAVE, reparto, canales de atención y portero SeguridadRave." }),
     C("c-clinicapc", { legalName: "Clínica de la PC", tradeName: "Clínica de la PC", taxCondition: "Monotributo", email: "", phone: "", industry: "Servicio técnico de computadoras", web: "https://raveholding.github.io/Clinicadelapc/", notes: "Sistema de taller (versión de prueba en el negocio, datos en el navegador)." })
   ];
-  const R = (id, clientId, name, publicName, kind, endpoint, region = "github-pages") => ({ id, clientId, name, publicName, kind, endpoint, region, base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0, check: "http" });
-  s.resources = [
-    R("r-svb", null, "sistema-integral-svb", "Sistema Integral SVB", "website", "https://raveholding.github.io/PortalSVB/"),
-    R("r-mt-web", "c-medicinalterps", "medicinalterps-web", "Sitio y panel", "website", "https://raveholding.github.io/Medicinal-Terps/"),
-    R("r-mt-db", "c-medicinalterps", "medicinalterps-supabase", "Base de datos en la nube", "supabase_project", "https://yhxeznyqkfmczpkjwgep.supabase.co", "sa-east-1"),
-    R("r-cm-web", "c-cannabismatica", "cannabismatica-web", "Sitio y panel", "website", "https://raveholding.github.io/Cannabismatica/"),
-    R("r-cm-portero", "c-cannabismatica", "cannabismatica-portero", "Portero digital", "website", "https://raveholding.github.io/PorteroCannabismatica/"),
-    R("r-sc-web", "c-sebachavez", "sebachavez-web", "Sistema del taller", "website", "https://raveholding.github.io/Sebachavezcarervice/"),
-    R("r-ar-web", "c-almacenrave", "almacenrave-web", "Menú digital y sistema", "website", "https://raveholding.github.io/AlmacenRAVE/"),
-    R("r-ar-portero", "c-almacenrave", "almacenrave-portero", "Seguridad y portero", "website", "https://raveholding.github.io/SeguridadRave/"),
-    R("r-cp-web", "c-clinicapc", "clinicapc-web", "Sistema de taller", "website", "https://raveholding.github.io/Clinicadelapc/")
-  ];
-  s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en Sistema Integral SVB", body: "Cliente cargado al iniciar el sistema en la nube.", at }));
+  s.clients[3].propio = true;
+  const GH = "https://raveholding.github.io/", N = (id, tradeName, repo, industry, o = {}) => C(id, __spreadValues({ legalName: tradeName, tradeName, taxCondition: "", email: "", phone: "", industry, web: GH + repo + "/" }, o));
+  s.clients.push(
+    N("c-repuestost", "Repuestos T", "RepuestosT", "Distribuidora de repuestos de motos", { city: "Tucumán" }),
+    N("c-membranassalta", "Membranas Salta", "MembranasSalta", "Distribuidora de membranas e impermeabilización"),
+    N("c-movimientointeligente", "Movimiento Inteligente", "MovimientoInteligenteNC", "Entrenamiento personalizado", { notes: "Responsable: Nahuel Cornu. Datos en su equipo, sin nube." }),
+    N("c-hashishi", "Hashishi Grow Labs", "Hashishi.Grow", "Cultivo y trazabilidad", { city: "" }),
+    N("c-bacano", "Bacano", "Bacano", "Show room y barbería", { status: "lead", notes: "Su sistema publicado todavía es una demo de evaluación." }),
+    N("c-diparma", "Di Parma", "DIPARMAPizzeria", "Pizzería de masa madre", { status: "lead", notes: "Su sistema publicado todavía es una demo de evaluación." })
+  );
+  s.resources = SISTEMAS_VB.map((x) => ({ id: "r-" + strHash(claveUrl(x.url)), clientId: x.cliente || null, grupo: x.grupo, name: slugSis(x.nombre), publicName: x.ver || x.nombre, kind: x.tipo === "nube" ? "supabase_project" : "website", endpoint: x.url, region: "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 }));
+  s.plans = PLANES_WEB.map((p) => __spreadProps(__spreadValues({}, p), { active: true }));
+  s.settings.inicio = at;
+  s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en el portal", body: "", at }));
   return s;
 }
 function loadState() {
@@ -2598,11 +2599,12 @@ const atrasada = (v) => {
 };
 const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
-const SISTEMAS_VB = [{ "nombre": "Web Vincular Business", "url": "https://vincularbusiness.com.ar/", "grupo": "propio" }, { "nombre": "Portal SVB", "url": "https://raveholding.github.io/PortalSVB/", "grupo": "propio" }, { "nombre": "Medicinal Terps", "url": "https://raveholding.github.io/Medicinal-Terps/", "grupo": "cliente" }, { "nombre": "Cannabismatica I+D", "url": "https://raveholding.github.io/Cannabismatica/", "grupo": "cliente" }, { "nombre": "Portero Cannabismatica", "url": "https://raveholding.github.io/PorteroCannabismatica/", "grupo": "cliente" }, { "nombre": "SebaChavez Car Service", "url": "https://raveholding.github.io/Sebachavezcarervice/", "grupo": "cliente" }, { "nombre": "Almacén RAVE", "url": "https://raveholding.github.io/AlmacenRAVE/", "grupo": "cliente" }, { "nombre": "Portero RAVE", "url": "https://raveholding.github.io/SeguridadRave/", "grupo": "cliente" }, { "nombre": "Clínica de la PC", "url": "https://raveholding.github.io/Clinicadelapc/", "grupo": "cliente" }, { "nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "sinasignar" }, { "nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "sinasignar" }, { "nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "sinasignar" }, { "nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "sinasignar" }, { "nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "sinasignar" }, { "nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "sinasignar" }, { "nombre": "Centro de Salud", "url": "https://raveholding.github.io/VB-CentrodeSalud/", "grupo": "sinasignar" }, { "nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube" }, { "nombre": "Nube RAVE Holding", "url": "https://rdvwrrroerxikfqvpgnh.supabase.co", "grupo": "propio", "tipo": "nube" }, { "nombre": "Demo Mostrador", "url": "https://raveholding.github.io/VB-Demo-mostrador/", "grupo": "demo" }, { "nombre": "Demo Ropa y accesorios", "url": "https://raveholding.github.io/VB-Demo-Ropa.Accesorios/", "grupo": "demo" }, { "nombre": "Demo Ópticas", "url": "https://raveholding.github.io/VB-Demo.Opticas/", "grupo": "demo" }, { "nombre": "Demo Bazar", "url": "https://raveholding.github.io/VB-Demo-Bazar/", "grupo": "demo" }, { "nombre": "Demo Mayorista", "url": "https://raveholding.github.io/VB-Demo-Mayorista/", "grupo": "demo" }, { "nombre": "Demo Carnicería", "url": "https://raveholding.github.io/SVB-Carniceria.Balanzas/", "grupo": "demo" }, { "nombre": "Demo Distribuidora", "url": "https://raveholding.github.io/VB-Demo-Distribuidora/", "grupo": "demo" }, { "nombre": "Demo Gastronomía", "url": "https://raveholding.github.io/VB-Demo-Gastronomia/", "grupo": "demo" }, { "nombre": "Demo Cafetería", "url": "https://raveholding.github.io/VB-Demo.Cafeteria/", "grupo": "demo" }, { "nombre": "Demo Taller", "url": "https://raveholding.github.io/VB-Demo-Taller/", "grupo": "demo" }, { "nombre": "Demo Servicio técnico", "url": "https://raveholding.github.io/VB-Demo-ServicioTecnico/", "grupo": "demo" }, { "nombre": "Demo ONG", "url": "https://raveholding.github.io/VB-Demo-ONG/", "grupo": "demo" }, { "nombre": "Demo Gimnasio", "url": "https://raveholding.github.io/VB-Demo-Gim.Club/", "grupo": "demo" }, { "nombre": "Demo Estética y barbería", "url": "https://raveholding.github.io/VB-Demo-Salud.Estetica/", "grupo": "demo" }, { "nombre": "Demo Medicina", "url": "https://raveholding.github.io/VB-Demo.Medicina/", "grupo": "demo" }, { "nombre": "Demo Contable", "url": "https://raveholding.github.io/SVB-Demo.Contable/", "grupo": "demo" }, { "nombre": "Demo Club camping", "url": "https://raveholding.github.io/SVB-Demo.Clubcamping/", "grupo": "demo" }, { "nombre": "Demo Estacionamiento", "url": "https://raveholding.github.io/SVB-Demo.Estacionamiento/", "grupo": "demo" }, { "nombre": "Demo Corralón", "url": "https://raveholding.github.io/VB-Demo.Corralon/", "grupo": "demo" }];
+const SISTEMAS_VB = [{ "nombre": "Web Vincular Business", "url": "https://vincularbusiness.com.ar/", "grupo": "propio" }, { "nombre": "Portal SVB", "url": "https://raveholding.github.io/PortalSVB/", "grupo": "propio" }, { "nombre": "Medicinal Terps", "url": "https://raveholding.github.io/Medicinal-Terps/", "grupo": "cliente", "cliente": "c-medicinalterps", "ver": "Sitio y panel" }, { "nombre": "Cannabismatica I+D", "url": "https://raveholding.github.io/Cannabismatica/", "grupo": "cliente", "cliente": "c-cannabismatica", "ver": "Sitio y panel" }, { "nombre": "Portero Cannabismatica", "url": "https://raveholding.github.io/PorteroCannabismatica/", "grupo": "cliente", "cliente": "c-cannabismatica", "ver": "Portero digital" }, { "nombre": "SebaChavez Car Service", "url": "https://raveholding.github.io/Sebachavezcarervice/", "grupo": "cliente", "cliente": "c-sebachavez", "ver": "Sistema del taller" }, { "nombre": "Almacén RAVE", "url": "https://raveholding.github.io/AlmacenRAVE/", "grupo": "cliente", "cliente": "c-almacenrave", "ver": "Menú digital y sistema" }, { "nombre": "Portero RAVE", "url": "https://raveholding.github.io/SeguridadRave/", "grupo": "cliente", "cliente": "c-almacenrave", "ver": "Seguridad y portero" }, { "nombre": "Clínica de la PC", "url": "https://raveholding.github.io/Clinicadelapc/", "grupo": "cliente", "cliente": "c-clinicapc", "ver": "Sistema del taller" }, { "nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "cliente", "cliente": "c-bacano", "ver": "Sistema en demo" }, { "nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Sistema en demo" }, { "nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "cliente", "cliente": "c-repuestost", "ver": "Tienda y sistema" }, { "nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema" }, { "nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo" }, { "nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "cliente", "cliente": "c-movimientointeligente", "ver": "Sistema de entrenamiento" }, { "nombre": "Demo Centro de Salud", "url": "https://raveholding.github.io/VB-CentrodeSalud/", "grupo": "demo" }, { "nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube" }, { "nombre": "Nube RAVE Holding", "url": "https://rdvwrrroerxikfqvpgnh.supabase.co", "grupo": "propio", "tipo": "nube" }, { "nombre": "Demo Mostrador", "url": "https://raveholding.github.io/VB-Demo-mostrador/", "grupo": "demo" }, { "nombre": "Demo Ropa y accesorios", "url": "https://raveholding.github.io/VB-Demo-Ropa.Accesorios/", "grupo": "demo" }, { "nombre": "Demo Ópticas", "url": "https://raveholding.github.io/VB-Demo.Opticas/", "grupo": "demo" }, { "nombre": "Demo Bazar", "url": "https://raveholding.github.io/VB-Demo-Bazar/", "grupo": "demo" }, { "nombre": "Demo Mayorista", "url": "https://raveholding.github.io/VB-Demo-Mayorista/", "grupo": "demo" }, { "nombre": "Demo Carnicería", "url": "https://raveholding.github.io/SVB-Carniceria.Balanzas/", "grupo": "demo" }, { "nombre": "Demo Distribuidora", "url": "https://raveholding.github.io/VB-Demo-Distribuidora/", "grupo": "demo" }, { "nombre": "Demo Gastronomía", "url": "https://raveholding.github.io/VB-Demo-Gastronomia/", "grupo": "demo" }, { "nombre": "Demo Cafetería", "url": "https://raveholding.github.io/VB-Demo.Cafeteria/", "grupo": "demo" }, { "nombre": "Demo Taller", "url": "https://raveholding.github.io/VB-Demo-Taller/", "grupo": "demo" }, { "nombre": "Demo Servicio técnico", "url": "https://raveholding.github.io/VB-Demo-ServicioTecnico/", "grupo": "demo" }, { "nombre": "Demo ONG", "url": "https://raveholding.github.io/VB-Demo-ONG/", "grupo": "demo" }, { "nombre": "Demo Gimnasio", "url": "https://raveholding.github.io/VB-Demo-Gim.Club/", "grupo": "demo" }, { "nombre": "Demo Estética y barbería", "url": "https://raveholding.github.io/VB-Demo-Salud.Estetica/", "grupo": "demo" }, { "nombre": "Demo Medicina", "url": "https://raveholding.github.io/VB-Demo.Medicina/", "grupo": "demo" }, { "nombre": "Demo Contable", "url": "https://raveholding.github.io/SVB-Demo.Contable/", "grupo": "demo" }, { "nombre": "Demo Club camping", "url": "https://raveholding.github.io/SVB-Demo.Clubcamping/", "grupo": "demo" }, { "nombre": "Demo Estacionamiento", "url": "https://raveholding.github.io/SVB-Demo.Estacionamiento/", "grupo": "demo" }, { "nombre": "Demo Corralón", "url": "https://raveholding.github.io/VB-Demo.Corralon/", "grupo": "demo" }];
 const sistemasFaltantes = () => {
   const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint)));
   return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url)));
 };
+const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }
@@ -3016,7 +3018,7 @@ function clientForm(c = {}) {
     ${field("Razón social *", `<input class="in" name="legalName" required value="${esc(c.legalName)}">`)}
     ${field("Nombre comercial", `<input class="in" name="tradeName" value="${esc(c.tradeName)}">`)}
     ${field("CUIT", `<input class="in" name="taxId" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
-    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
     ${field("Email", `<input class="in" name="email" type="email" value="${esc(c.email)}">`)}
     ${field("Teléfono / WhatsApp", `<input class="in" name="phone" value="${esc(c.phone)}">`)}
     ${field("Ciudad", `<input class="in" name="city" value="${esc((_a = c.city) != null ? _a : "Salta")}">`)}
@@ -3364,7 +3366,7 @@ function viewSettings() {
     })),
     { cls: "mt", action: btn("Nuevo usuario", "user-new", { sm: true, tone: "primary", ic: "plus" }) }
   ) + card("Respaldo de datos", `<div class="card-b row wrap">
-    ${btn("Exportar respaldo (JSON)", "data-export", { ic: "download" })}
+    ${btn("Exportar respaldo (JSON)", "data-export", { ic: "download" })}${puedeBlanco() ? btn("Empezar en blanco", "blanco", { tone: "danger" }) : ""}
     <label class="btn outline">${icon("upload")}Importar respaldo<input type="file" id="data-import" accept="application/json" hidden></label>
     ${typeof Cloud !== "undefined" && Cloud.on ? "" : btn("Empezar con mis datos (borrar demo)", "data-fresh", { tone: "danger" }) + btn("Restablecer datos de demostración", "data-reset", { tone: "danger" })}
     <p class="xs subtle" style="flex-basis:100%">${typeof Cloud !== "undefined" && Cloud.on ? "Los datos viven en la nube (Firebase · Firestore, São Paulo) y se sincronizan en tiempo real entre todos los equipos. Sin señal se sigue trabajando y se sube al volver la conexión. Igual conviene exportar un respaldo JSON cada tanto." : "Los datos viven en este navegador (localStorage + IndexedDB para los PDF). Exportá un respaldo periódicamente. El respaldo JSON no incluye los PDF."}</p></div>`, { cls: "mt" });
@@ -4043,6 +4045,7 @@ document.addEventListener("change", (ev) => {
       if (!await ask(`Importar respaldo del ${fmt.dt(d.createdAt)}. Reemplaza los datos actuales.`, { title: "Importar respaldo", ok: "Importar" })) return;
       const me = S.session.userId;
       S = d;
+      migrarPrivado();
       S.session.userId = me && db.get("users", me) ? me : null;
       saveNow();
       startMonitor();
@@ -4207,9 +4210,9 @@ function pendientes() {
 }
 function viewDashboard() {
   const u = currentUser(), k = kpis(), p = pendientes(), act = S.clients.filter((c) => c.status === "active");
-  const deuda = act.filter((c) => ["vencida", "gracia", "suspendida"].includes(subEstado(activeSub(c.id)).k)).length;
-  const sinCargar = act.filter((c) => ["sinplan", "sinfecha"].includes(subEstado(activeSub(c.id)).k)).length;
-  return ph("Resumen", `Hola, ${esc(u.name.split(" ")[0])}`, p.length ? `Tenés ${p.length} ${p.length === 1 ? "tema" : "temas"} para ver.` : "Todo en orden por ahora.", sello()) + `<div class="qas mb">
+  const deuda = act.filter((c) => !c.propio && ["vencida", "gracia", "suspendida"].includes(subEstado(activeSub(c.id)).k)).length;
+  const sinCargar = act.filter((c) => !c.propio && ["sinplan", "sinfecha"].includes(subEstado(activeSub(c.id)).k)).length;
+  return ph("Resumen", `Hola, ${esc(u.name.split(" ")[0])}`, p.length ? `Tenés ${p.length} ${p.length === 1 ? "tema" : "temas"} para ver.` : "Todo en orden por ahora.", sello()) + avisoBlanco() + `<div class="qas mb">
     ${can("crm.read") ? accion("hr", "Clientes", 'href="#/clientes"') + accion("crm", "Cobros", 'href="#/cobros"') : ""}
     ${can("monitor.read") ? accion("monitor", "Sistemas", 'href="#/monitor"') : ""}${can("tickets.read") ? accion("tickets", "Soporte", 'href="#/soporte"') : ""}
     ${can("inbox.manage") ? accion("chat", "Atención", 'href="#/atencion"') : ""}${can("crm.write") ? accion("plus", "Nuevo cliente", 'data-act="client-new"') : ""}</div>
@@ -4222,6 +4225,29 @@ function viewDashboard() {
     ${card("Para resolver", `<ul class="list">${p.slice(0, 12).map((x) => `<li><a class="pend" href="${x.go}">${sdot(x.n === 2 ? "crit" : "warn")}<span class="grow"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></a></li>`).join("") || '<li class="empty">No hay nada pendiente</li>'}</ul>`, { cls: "span2" })}
     ${card("Clientes", `<ul class="list">${act.map((c) => ({ c, h: salud(c.id) })).sort((a, b) => b.h.nivel - a.h.nivel).slice(0, 10).map(({ c, h }) => `<li><a class="pend" href="${can("crm.read") ? "#/cliente?id=" + c.id : "#/monitor"}">${sdot(h.tono)}<span class="grow"><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || "Sin problemas")}</small></span></a></li>`).join("") || '<li class="empty">Todavía no hay clientes activos</li>'}</ul>`, { action: can("crm.read") ? '<a class="small" href="#/clientes">Ver todos</a>' : "" })}
   </div>`;
+}
+const puedeBlanco = () => can("settings.manage") && (!Cloud.on || Cloud.manager);
+const avisoBlanco = () => puedeBlanco() && !S.settings.inicio ? `<div class="notice row between wrap"><span>¿Querés empezar en blanco, con los clientes de tus sistemas activos ya cargados?</span><span class="row">${btn("Ahora no", "blanco-no", { sm: true, tone: "ghost" })}${btn("Empezar en blanco", "blanco", { sm: true, tone: "primary" })}</span></div>` : "";
+function empezarEnBlanco() {
+  if (!puedeBlanco()) throw new Error("Sólo el dueño o un socio puede empezar en blanco");
+  const u = currentUser(), n = realState({ ownerName: u.name, ownerEmail: u.email }), mio = (id) => id === "u1" ? u.id : id;
+  for (const c of n.clients) c.ownerId = mio(c.ownerId);
+  for (const i of n.interactions) i.userId = mio(i.userId);
+  for (const e of n.employees) e.userId = mio(e.userId);
+  const equipo = S.users.filter((x) => STAFF_ROLES.includes(x.role));
+  for (const c of SYNC_COLS) if (c !== "users") S[c] = n[c] || [];
+  S.users = equipo;
+  S.seq = {};
+  S.metrics = {};
+  S.samples = {};
+  S.demo = false;
+  S.settings.inicio = n.settings.inicio;
+  UI.sale = null;
+  UI.monitorRes = null;
+  migrarPrivado();
+  audit("SYSTEM_RESET", "system", null, null, { clientes: S.clients.length, sistemas: S.resources.length });
+  saveNow();
+  startMonitor();
 }
 const sello = () => vigilanciaAlDia() ? `<span class="live"><i></i>Vigilancia 24/7 · última revisión ${fmt.rel(ESTADO.data.generado)}</span>` : `<span class="live off"><i></i>Vigilancia 24/7 sin datos recientes</span>`;
 function viewClientes() {
@@ -4240,7 +4266,7 @@ function viewClientes() {
     const malos = rs.filter((r) => info(r).status === "down").length;
     return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small></span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
-      <td data-l="Plan">${s ? `<span class="t">${esc((_a2 = planOf(s)) == null ? void 0 : _a2.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : '<span class="subtle">Sin plan</span>'}</td>
+      <td data-l="Plan">${s ? `<span class="t">${esc((_a2 = planOf(s)) == null ? void 0 : _a2.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td>
       <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
   }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`;
@@ -4266,7 +4292,7 @@ function viewCliente() {
     ${card("Plan y vencimiento", `<div class="card-b">${s ? `<div class="row between"><b style="font-size:17px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k)}</div>
         <div class="datos"><div><span>Abono</span>${fmt.money(subPrice(s))} por mes</div><div><span>Vence</span>${s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
-        ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
+        ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
     ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${u.active ? pill("ok", "Activo") : pill("", "Inactivo")}</li>`).join("") || '<li class="empty">Todavía no puede entrar al portal</li>'}</ul>`, { action: can("settings.manage") ? btn("Dar acceso", "user-new", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc(c.systemName))}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
@@ -4279,7 +4305,7 @@ function filaSistema(r) {
     ${i.up != null ? `<span class="xs subtle num">${pct(i.up)}</span>` : ""}${mapPill(HEALTH, i.status, false)}${g ? btn("", "res-edit", { sm: true, tone: "ghost", ic: "settings", data: { id: r.id } }).replace("<button", '<button aria-label="Editar sistema"') : ""}</div>${tira30(i)}</li>`;
 }
 function viewCobros() {
-  const L = S.clients.filter((c) => c.status === "active").map((c) => {
+  const L = S.clients.filter((c) => c.status === "active" && !c.propio).map((c) => {
     const s = activeSub(c.id);
     return { c, s, e: subEstado(s), pi: pagoInformado(c.id) };
   }).sort((a, b) => {
@@ -4353,6 +4379,21 @@ const leerSub = (f) => {
   return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial };
 };
 Object.assign(A, {
+  "blanco-no": () => {
+    S.settings.inicio = nowISO();
+    save();
+    render();
+  },
+  blanco: () => openModal("Empezar en blanco", `<p>Se borra del portal todo lo cargado: clientes, planes, pagos, caja, contratos, tickets, equipo de trabajo, páginas y accesos de clientes.</p>
+    <p style="margin-top:10px">Quedan cargados los clientes de los sistemas publicados, con sus sistemas asignados y los planes de la web. Se conservan los usuarios del equipo, los ajustes, la auditoría y las consultas de Atención al público.</p>
+    <p style="margin:10px 0 14px">Antes se descarga un respaldo en este equipo. Los sistemas de los clientes no se tocan.</p>
+    ${field("Para confirmar, escribí BORRAR", `<input class="in" name="ok" autocomplete="off">`)}`, { submitLabel: "Empezar en blanco", submit: (f) => {
+    if (formData(f).ok.trim().toUpperCase() !== "BORRAR") throw new Error("Escribí BORRAR para confirmar");
+    A["data-export"]();
+    empezarEnBlanco();
+    location.hash = "#/clientes";
+    return `Listo: ${S.clients.length} clientes cargados`;
+  } }),
   "cli-filtro": (el) => {
     UI.cliFiltro = el.dataset.id;
     render();
@@ -4448,7 +4489,7 @@ Object.assign(A, {
       const q = new FormData(f).getAll("s");
       const v = L.filter((s) => q.includes(s.url));
       if (!v.length) throw new Error("Elegí al menos uno");
-      for (const s of v) altaSistema({ name: s.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-"), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url });
+      for (const s of v) altaSistema({ name: slugSis(s.nombre), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url });
       setTimeout(startMonitor, 50);
       return `${v.length} sistemas agregados`;
     } });

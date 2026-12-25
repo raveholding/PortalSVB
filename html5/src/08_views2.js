@@ -282,7 +282,7 @@ function viewSettings() {
     <td>${u.active ? pill("ok", "Activo") : pill("", "Inactivo")}</td><td class="right">${btn("Editar", "user-edit", { sm: true, data: { id: u.id } })}</td></tr>`)),
     { cls: "mt", action: btn("Nuevo usuario", "user-new", { sm: true, tone: "primary", ic: "plus" }) }) +
   card("Respaldo de datos", `<div class="card-b row wrap">
-    ${btn("Exportar respaldo (JSON)", "data-export", { ic: "download" })}
+    ${btn("Exportar respaldo (JSON)", "data-export", { ic: "download" })}${puedeBlanco() ? btn("Empezar en blanco", "blanco", { tone: "danger" }) : ""}
     <label class="btn outline">${icon("upload")}Importar respaldo<input type="file" id="data-import" accept="application/json" hidden></label>
     ${typeof Cloud !== "undefined" && Cloud.on ? "" : btn("Empezar con mis datos (borrar demo)", "data-fresh", { tone: "danger" }) + btn("Restablecer datos de demostración", "data-reset", { tone: "danger" })}
     <p class="xs subtle" style="flex-basis:100%">${typeof Cloud !== "undefined" && Cloud.on ? "Los datos viven en la nube (Firebase · Firestore, São Paulo) y se sincronizan en tiempo real entre todos los equipos. Sin señal se sigue trabajando y se sube al volver la conexión. Igual conviene exportar un respaldo JSON cada tanto." : "Los datos viven en este navegador (localStorage + IndexedDB para los PDF). Exportá un respaldo periódicamente. El respaldo JSON no incluye los PDF."}</p></div>`, { cls: "mt" });

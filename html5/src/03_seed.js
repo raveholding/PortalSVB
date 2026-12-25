@@ -142,19 +142,19 @@ function realState({ ownerName, ownerEmail }) {
     C("c-almacenrave", { legalName: "RAVE Holding", tradeName: "Almacén RAVE", taxCondition: "RI", email: "raveholding@gmail.com", phone: "", industry: "Almacén · bebidas y tabaco", web: "https://raveholding.github.io/AlmacenRAVE/", notes: "Sistema VB 26F: POS, stock, caja, Club RAVE, reparto, canales de atención y portero SeguridadRave." }),
     C("c-clinicapc", { legalName: "Clínica de la PC", tradeName: "Clínica de la PC", taxCondition: "Monotributo", email: "", phone: "", industry: "Servicio técnico de computadoras", web: "https://raveholding.github.io/Clinicadelapc/", notes: "Sistema de taller (versión de prueba en el negocio, datos en el navegador)." }),
   ];
-  const R = (id, clientId, name, publicName, kind, endpoint, region = "github-pages") => ({ id, clientId, name, publicName, kind, endpoint, region, base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0, check: "http" });
-  s.resources = [
-    R("r-svb", null, "sistema-integral-svb", "Sistema Integral SVB", "website", "https://raveholding.github.io/PortalSVB/"),
-    R("r-mt-web", "c-medicinalterps", "medicinalterps-web", "Sitio y panel", "website", "https://raveholding.github.io/Medicinal-Terps/"),
-    R("r-mt-db", "c-medicinalterps", "medicinalterps-supabase", "Base de datos en la nube", "supabase_project", "https://yhxeznyqkfmczpkjwgep.supabase.co", "sa-east-1"),
-    R("r-cm-web", "c-cannabismatica", "cannabismatica-web", "Sitio y panel", "website", "https://raveholding.github.io/Cannabismatica/"),
-    R("r-cm-portero", "c-cannabismatica", "cannabismatica-portero", "Portero digital", "website", "https://raveholding.github.io/PorteroCannabismatica/"),
-    R("r-sc-web", "c-sebachavez", "sebachavez-web", "Sistema del taller", "website", "https://raveholding.github.io/Sebachavezcarervice/"),
-    R("r-ar-web", "c-almacenrave", "almacenrave-web", "Menú digital y sistema", "website", "https://raveholding.github.io/AlmacenRAVE/"),
-    R("r-ar-portero", "c-almacenrave", "almacenrave-portero", "Seguridad y portero", "website", "https://raveholding.github.io/SeguridadRave/"),
-    R("r-cp-web", "c-clinicapc", "clinicapc-web", "Sistema de taller", "website", "https://raveholding.github.io/Clinicadelapc/"),
-  ];
-  s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en Sistema Integral SVB", body: "Cliente cargado al iniciar el sistema en la nube.", at }));
+  s.clients[3].propio = true;   // Almacén RAVE es de la casa: no tiene plan ni vencimiento
+  /* Datos tomados del repositorio de cada sistema. Lo que no figura ahí queda vacío para completar. */
+  const GH = "https://raveholding.github.io/", N = (id, tradeName, repo, industry, o = {}) => C(id, { legalName: tradeName, tradeName, taxCondition: "", email: "", phone: "", industry, web: GH + repo + "/", ...o });
+  s.clients.push(
+    N("c-repuestost", "Repuestos T", "RepuestosT", "Distribuidora de repuestos de motos", { city: "Tucumán" }),
+    N("c-membranassalta", "Membranas Salta", "MembranasSalta", "Distribuidora de membranas e impermeabilización"),
+    N("c-movimientointeligente", "Movimiento Inteligente", "MovimientoInteligenteNC", "Entrenamiento personalizado", { notes: "Responsable: Nahuel Cornu. Datos en su equipo, sin nube." }),
+    N("c-hashishi", "Hashishi Grow Labs", "Hashishi.Grow", "Cultivo y trazabilidad", { city: "" }),
+    N("c-bacano", "Bacano", "Bacano", "Show room y barbería", { status: "lead", notes: "Su sistema publicado todavía es una demo de evaluación." }),
+    N("c-diparma", "Di Parma", "DIPARMAPizzeria", "Pizzería de masa madre", { status: "lead", notes: "Su sistema publicado todavía es una demo de evaluación." }));
+  s.resources = SISTEMAS_VB.map((x) => ({ id: "r-" + strHash(claveUrl(x.url)), clientId: x.cliente || null, grupo: x.grupo, name: slugSis(x.nombre), publicName: x.ver || x.nombre, kind: x.tipo === "nube" ? "supabase_project" : "website", endpoint: x.url, region: "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 }));
+  s.plans = PLANES_WEB.map((p) => ({ ...p, active: true })); s.settings.inicio = at;
+  s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en el portal", body: "", at }));
   return s;
 }
 

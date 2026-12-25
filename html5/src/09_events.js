@@ -168,7 +168,7 @@ document.addEventListener("change", (ev) => {
   else if (el.dataset.actChange === "lead-status") run(() => { need("crm.write"); db.update("leads", el.dataset.id, { status: el.value }); }, "Lead actualizado");
   else if (el.id === "data-import" && el.files[0]) {
     el.files[0].text().then(async (t) => { const d = JSON.parse(t); if (d.version !== 1 || !Array.isArray(d.audit)) throw new Error("Archivo de respaldo inválido");
-      if (!(await ask(`Importar respaldo del ${fmt.dt(d.createdAt)}. Reemplaza los datos actuales.`, { title: "Importar respaldo", ok: "Importar" }))) return; const me = S.session.userId; S = d; S.session.userId = me && db.get("users", me) ? me : null; saveNow(); startMonitor(); toast("Respaldo importado"); render(); })
+      if (!(await ask(`Importar respaldo del ${fmt.dt(d.createdAt)}. Reemplaza los datos actuales.`, { title: "Importar respaldo", ok: "Importar" }))) return; const me = S.session.userId; S = d; migrarPrivado(); S.session.userId = me && db.get("users", me) ? me : null; saveNow(); startMonitor(); toast("Respaldo importado"); render(); })
       .catch((e) => toast("Importación fallida: " + e.message, "err"));
   }
   else if (el.dataset.s) { // formulario de venta

@@ -20,9 +20,9 @@ function pendientes() {
 
 function viewDashboard() {
   const u = currentUser(), k = kpis(), p = pendientes(), act = S.clients.filter((c) => c.status === "active");
-  const deuda = act.filter((c) => ["vencida", "gracia", "suspendida"].includes(subEstado(activeSub(c.id)).k)).length;
-  const sinCargar = act.filter((c) => ["sinplan", "sinfecha"].includes(subEstado(activeSub(c.id)).k)).length;
-  return ph("Resumen", `Hola, ${esc(u.name.split(" ")[0])}`, p.length ? `Tenés ${p.length} ${p.length === 1 ? "tema" : "temas"} para ver.` : "Todo en orden por ahora.", sello()) +
+  const deuda = act.filter((c) => !c.propio && ["vencida", "gracia", "suspendida"].includes(subEstado(activeSub(c.id)).k)).length;
+  const sinCargar = act.filter((c) => !c.propio && ["sinplan", "sinfecha"].includes(subEstado(activeSub(c.id)).k)).length;
+  return ph("Resumen", `Hola, ${esc(u.name.split(" ")[0])}`, p.length ? `Tenés ${p.length} ${p.length === 1 ? "tema" : "temas"} para ver.` : "Todo en orden por ahora.", sello()) + avisoBlanco() +
   `<div class="qas mb">
     ${can("crm.read") ? accion("hr", "Clientes", 'href="#/clientes"') + accion("crm", "Cobros", 'href="#/cobros"') : ""}
     ${can("monitor.read") ? accion("monitor", "Sistemas", 'href="#/monitor"') : ""}${can("tickets.read") ? accion("tickets", "Soporte", 'href="#/soporte"') : ""}
@@ -36,6 +36,18 @@ function viewDashboard() {
     ${card("Para resolver", `<ul class="list">${p.slice(0, 12).map((x) => `<li><a class="pend" href="${x.go}">${sdot(x.n === 2 ? "crit" : "warn")}<span class="grow"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></a></li>`).join("") || '<li class="empty">No hay nada pendiente</li>'}</ul>`, { cls: "span2" })}
     ${card("Clientes", `<ul class="list">${act.map((c) => ({ c, h: salud(c.id) })).sort((a, b) => b.h.nivel - a.h.nivel).slice(0, 10).map(({ c, h }) => `<li><a class="pend" href="${can("crm.read") ? "#/cliente?id=" + c.id : "#/monitor"}">${sdot(h.tono)}<span class="grow"><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || "Sin problemas")}</small></span></a></li>`).join("") || '<li class="empty">Todavía no hay clientes activos</li>'}</ul>`, { action: can("crm.read") ? '<a class="small" href="#/clientes">Ver todos</a>' : "" })}
   </div>`;
+}
+/* ───── Empezar en blanco ───── */
+const puedeBlanco = () => can("settings.manage") && (!Cloud.on || Cloud.manager);
+const avisoBlanco = () => puedeBlanco() && !S.settings.inicio ? `<div class="notice row between wrap"><span>¿Querés empezar en blanco, con los clientes de tus sistemas activos ya cargados?</span><span class="row">${btn("Ahora no", "blanco-no", { sm: true, tone: "ghost" })}${btn("Empezar en blanco", "blanco", { sm: true, tone: "primary" })}</span></div>` : "";
+function empezarEnBlanco() {
+  if (!puedeBlanco()) throw new Error("Sólo el dueño o un socio puede empezar en blanco");
+  const u = currentUser(), n = realState({ ownerName: u.name, ownerEmail: u.email }), mio = (id) => id === "u1" ? u.id : id;
+  for (const c of n.clients) c.ownerId = mio(c.ownerId); for (const i of n.interactions) i.userId = mio(i.userId); for (const e of n.employees) e.userId = mio(e.userId);
+  const equipo = S.users.filter((x) => STAFF_ROLES.includes(x.role));
+  for (const c of SYNC_COLS) if (c !== "users") S[c] = n[c] || [];
+  S.users = equipo; S.seq = {}; S.metrics = {}; S.samples = {}; S.demo = false; S.settings.inicio = n.settings.inicio; UI.sale = null; UI.monitorRes = null;
+  migrarPrivado(); audit("SYSTEM_RESET", "system", null, null, { clientes: S.clients.length, sistemas: S.resources.length }); saveNow(); startMonitor();
 }
 const sello = () => vigilanciaAlDia() ? `<span class="live"><i></i>Vigilancia 24/7 · última revisión ${fmt.rel(ESTADO.data.generado)}</span>` : `<span class="live off"><i></i>Vigilancia 24/7 sin datos recientes</span>`;
 
@@ -51,7 +63,7 @@ function viewClientes() {
   ${L.map(({ c, h }) => { const s = activeSub(c.id), e = subEstado(s), rs = S.resources.filter((r) => r.active && r.clientId === c.id); const v = rs.map((r) => info(r).version).find(Boolean); const malos = rs.filter((r) => info(r).status === "down").length;
     return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small></span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
-      <td data-l="Plan">${s ? `<span class="t">${esc(planOf(s)?.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : '<span class="subtle">Sin plan</span>'}</td>
+      <td data-l="Plan">${s ? `<span class="t">${esc(planOf(s)?.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${s?.vence ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td>
       <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`;
 }
@@ -76,7 +88,7 @@ function viewCliente() {
         <div class="datos"><div><span>Abono</span>${fmt.money(subPrice(s))} por mes</div><div><span>Vence</span>${s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
         ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}`
-      : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
+      : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
     ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${u.active ? pill("ok", "Activo") : pill("", "Inactivo")}</li>`).join("") || '<li class="empty">Todavía no puede entrar al portal</li>'}</ul>`, { action: can("settings.manage") ? btn("Dar acceso", "user-new", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc(c.systemName))}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
@@ -91,7 +103,7 @@ function filaSistema(r) {
 
 /* ───── Vencimientos y cobros ───── */
 function viewCobros() {
-  const L = S.clients.filter((c) => c.status === "active").map((c) => { const s = activeSub(c.id); return { c, s, e: subEstado(s), pi: pagoInformado(c.id) }; })
+  const L = S.clients.filter((c) => c.status === "active" && !c.propio).map((c) => { const s = activeSub(c.id); return { c, s, e: subEstado(s), pi: pagoInformado(c.id) }; })
     .sort((a, b) => !!b.pi - !!a.pi || (a.s?.vence ?? "9999").localeCompare(b.s?.vence ?? "9999"));
   const n = (...k) => L.filter((x) => k.includes(x.e.k)), bill = can("billing.manage"), tot = (a) => fmt.money(a.reduce((t, x) => t + subPrice(x.s), 0));
   const ven = n("vencida", "gracia"), por = n("porvencer");
@@ -148,6 +160,11 @@ function subForm(s, cid) {
 }
 const leerSub = (f) => { need("billing.manage"); const d = formData(f); if (!d.planId) throw new Error("Elegí un plan"); return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial }; };
 Object.assign(A, {
+  "blanco-no": () => { S.settings.inicio = nowISO(); save(); render(); },
+  blanco: () => openModal("Empezar en blanco", `<p>Se borra del portal todo lo cargado: clientes, planes, pagos, caja, contratos, tickets, equipo de trabajo, páginas y accesos de clientes.</p>
+    <p style="margin-top:10px">Quedan cargados los clientes de los sistemas publicados, con sus sistemas asignados y los planes de la web. Se conservan los usuarios del equipo, los ajustes, la auditoría y las consultas de Atención al público.</p>
+    <p style="margin:10px 0 14px">Antes se descarga un respaldo en este equipo. Los sistemas de los clientes no se tocan.</p>
+    ${field("Para confirmar, escribí BORRAR", `<input class="in" name="ok" autocomplete="off">`)}`, { submitLabel: "Empezar en blanco", submit: (f) => { if (formData(f).ok.trim().toUpperCase() !== "BORRAR") throw new Error("Escribí BORRAR para confirmar"); A["data-export"](); empezarEnBlanco(); location.hash = "#/clientes"; return `Listo: ${S.clients.length} clientes cargados`; } }),
   "cli-filtro": (el) => { UI.cliFiltro = el.dataset.id; render(); }, "sis-grupo": (el) => { UI.sisGrupo = el.dataset.id; render(); },
   "cli-preview": (el) => { UI.preview = el.dataset.id; UI.ptab = "inicio"; render(); window.scrollTo(0, 0); }, "cli-preview-fin": () => { UI.preview = null; render(); },
   "ci-new": (el) => openModal("Registrar contacto", `<div class="fgrid">${field("Tipo", `<select class="in" id="ci-kind">${opts(Object.entries(INT_KIND).filter(([k]) => k !== "ticket"))}</select>`)}${field("Asunto", `<input class="in" id="ci-subject">`)}${field("Detalle", `<textarea class="in" id="ci-body" rows="3"></textarea>`, "", "full")}</div>`, { footer: `<div class="modal-f">${btn("Guardar", "ci-add", { tone: "primary", data: { id: el.dataset.id } })}</div>` }),
@@ -166,7 +183,7 @@ Object.assign(A, {
     for (const p of S.plans) if (!PLANES_WEB.some((x) => x.id === p.id) && !S.subscriptions.some((s) => s.planId === p.id && s.status !== "canceled")) db.update("plans", p.id, { active: false }); closeModal(); }, "Planes actualizados"); },
   "sis-revisar": async (el) => { el.disabled = true; await cargarEstado(true); startMonitor(); toast(vigilanciaAlDia() ? "Estado actualizado" : "Sin datos de la vigilancia 24/7: se revisa desde este equipo", vigilanciaAlDia() ? "ok" : "warn"); render(); },
   "sis-importar": () => { const L = sistemasFaltantes(); openModal("Agregar sistemas publicados", Object.entries(GRUPOS).map(([g, l]) => { const x = L.filter((s) => s.grupo === g); return x.length ? `<div class="eyebrow" style="margin:10px 0 6px">${l}</div>${x.map((s) => `<label class="row" style="padding:7px 0"><input type="checkbox" name="s" value="${esc(s.url)}" checked><span>${esc(s.nombre)}</span></label>`).join("")}` : ""; }).join("") + '<p class="xs subtle" style="margin-top:12px">Después podés asignar cada uno a su cliente con «Editar».</p>', { submitLabel: "Agregar", submit: (f) => { need("monitor.manage"); const q = new FormData(f).getAll("s"); const v = L.filter((s) => q.includes(s.url)); if (!v.length) throw new Error("Elegí al menos uno");
-    for (const s of v) altaSistema({ name: s.nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-"), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url }); setTimeout(startMonitor, 50); return `${v.length} sistemas agregados`; } }); },
+    for (const s of v) altaSistema({ name: slugSis(s.nombre), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url }); setTimeout(startMonitor, 50); return `${v.length} sistemas agregados`; } }); },
   "res-new": (el) => openModal("Agregar sistema", sistemaForm({ clientId: el.dataset.cid }), { submit: (f) => { altaSistema(leerSistema(f)); setTimeout(startMonitor, 50); return "Sistema agregado"; } }),
   "res-edit": (el) => { const r = db.get("resources", el.dataset.id); openModal("Editar sistema", sistemaForm(r), { submit: (f) => { const d = leerSistema(f); db.update("resources", r.id, { ...d, name: r.name }); setTimeout(startMonitor, 50); return "Sistema actualizado"; }, footer: `<div class="modal-f">${btn("Quitar del portal", "res-del", { tone: "danger", data: { id: r.id } })}<span class="grow"></span><button class="btn primary" type="submit">Guardar</button></div>` }); },
   "res-del": async (el) => { const id = el.dataset.id; if (!(await ask("Deja de figurar en el portal y de revisarse. El sistema en sí no se toca.", { title: "Quitar sistema", ok: "Quitar", danger: true }))) return; run(() => { need("monitor.manage"); resolveAlerts("hb:" + id); db.update("resources", id, { active: false }); closeModal(); }, "Sistema quitado"); },

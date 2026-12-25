@@ -51,9 +51,8 @@ with sync_playwright() as p:
         def desborde(n): ver(pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{modo}: {n} se pasa de ancho")
         T = lambda: pg.inner_text("#view")
         ver("Clínica de la PC" in T() and "no funciona" in T(), modo + ": el resumen avisa la caída"); desborde("resumen")
-        ver(pg.evaluate("S.clients.every((c) => !('notes' in c)) && S.clientPrivate.length === 5"), modo + ": notas internas separadas")
-        pg.evaluate("""() => { A['plans-web'] && 0; for (const p of PLANES_WEB) db.insert('plans', { ...p, active: true });
-          const d = (n) => addDays(todayISO(), n); const x = [['c-almacenrave','vb-total',40],['c-sebachavez','vb-crecer',3],['c-medicinalterps','vb-pro',-4],['c-cannabismatica','vb-pro',-20]];
+        ver(pg.evaluate("S.clients.every((c) => !('notes' in c)) && S.clientPrivate.length === 8"), modo + ": notas internas separadas")
+        pg.evaluate("""() => {           const d = (n) => addDays(todayISO(), n); const x = [['c-almacenrave','vb-total',40],['c-sebachavez','vb-crecer',3],['c-medicinalterps','vb-pro',-4],['c-cannabismatica','vb-pro',-20]];
           for (const [c, p, n] of x) { const s = createSubscription(c, p); db.update('subscriptions', s.id, { vence: d(n) }); } render(); }""")
         ver(pg.evaluate("S.subscriptions.map((s) => subEstado(s).k).join()") == "aldia,porvencer,gracia,vencida", modo + ": estados de vencimiento")
         ver(pg.evaluate("[sumarMeses('2026-01-31',1), sumarMeses('2026-12-15',1), sumarMeses('2028-02-29',12)].join()") == "2026-02-28,2027-01-15,2029-02-28", "fechas de renovación")
@@ -66,8 +65,8 @@ with sync_playwright() as p:
         ver(pg.input_value("[name=amount]") == "249375", "importe trimestral con 5 %"); foto(pg, modo + "-pago"); pg.click(".modal-f .primary"); pg.wait_for_timeout(300)
         ver(pg.evaluate("(() => { const s = activeSub('c-sebachavez'); return s.vence === sumarMeses(addDays(todayISO(), 3), 3) && S.documents.length === 1 && S.documents[0].total === 249375 && subEstado(s).k === 'aldia'; })()"), modo + ": el pago corre el vencimiento y emite recibo")
         # importar y reasignar sistemas
-        pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
-        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 9, modo + ": agrega los sistemas que faltan")
+        pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); pg.evaluate("S.resources = S.resources.filter((r) => r.clientId); render()"); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
+        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 14, modo + ": agrega los sistemas que faltan")
         ver(pg.evaluate("S.alerts.filter((a) => a.status === 'open').length") == 1, modo + ": una sola alerta por la caída")
         ver(pg.evaluate("ultimaVB() === '27.97' && atrasada('27.64') && !atrasada('29.8') && !atrasada('3.8.2')"), modo + ": última versión VB")
         pg.fill("[data-filtra]", "taller"); ver(pg.locator("#sis-tabla tbody tr:visible").count() == 3, modo + ": filtro de sistemas")
@@ -92,9 +91,20 @@ with sync_playwright() as p:
         ver(pg.evaluate("Object.entries(__D).some(([k, v]) => k.startsWith('svbd_tickets/') && v.subject === 'Ayuda' && v.number === null && v._cid === 'c1')"), "nube: ticket del cliente guardado")
         ver(pg.evaluate("!Object.keys(__D).some((k) => k.startsWith('svb_audit/'))"), "nube: el cliente no toca la auditoría")
         D = pg.evaluate("__D")
+        D.update({"svbd_documents/viejo": {"id": "viejo", "clientId": "c1", "type": "receipt", "total": 5, "pos": 1, "number": 1, "status": "issued", "issuedAt": iso(now), "_cid": "c1"}, "svbd_users/s2": {"id": "s2", "name": "Mateo", "email": "mateo@vb.com", "role": "partner", "active": True, "_cid": None}, "svb_inbox/i1": {"updatedAt": 1, "createdAt": 1, "name": "x", "status": "new", "messages": []}, "svb_audit/a": {"id": 1, "hash": "h", "ts": iso(now), "prev": "", "actorName": "x", "actorRole": "owner", "action": "X", "table": "system"}})
         q = pagina(1280, 860, "", FB % (json.dumps(D), "vincularbusiness@gmail.com", "true")); q.wait_for_timeout(2600)
         ver(q.evaluate("Cloud.ready && Cloud.leader"), "nube: entra el equipo"); 
         ver(q.evaluate("Object.values(__D).find((v) => v.subject === 'Ayuda').number") == 8, "nube: numeración correlativa")
         ver(q.evaluate("__D['svbd_ticketMessages/m1']._cid === null && !('notes' in __D['svbd_clients/c1']) && __D['svbd_clientPrivate/c1'].notes === 'paga siempre tarde' && __D['svbd_clientPrivate/c1']._cid === null"), "nube: lo interno queda fuera del alcance del cliente")
+        # empezar en blanco, en la nube
+        ver(q.locator("[data-act=blanco]").count() == 1, "ofrece empezar en blanco"); q.click("[data-act=blanco]"); q.wait_for_timeout(150); q.click(".modal-f .primary"); ver(q.evaluate("S.clients.length") == 2, "sin escribir BORRAR no borra")
+        q.fill("[name=ok]", "borrar")
+        with q.expect_download() as dl: q.click(".modal-f .primary")
+        resp = json.loads(pathlib.Path(dl.value.path()).read_text()); ver(len(resp["clients"]) == 2 and len(resp["documents"]) == 1, "respaldo previo completo"); q.wait_for_timeout(1500)
+        N = q.evaluate("__D"); col = lambda c: [k for k in N if k.startswith(c + "/")]
+        ver(len(col("svbd_clients")) == 11 and "svbd_clients/c1" not in N, "nube: 11 clientes, sin los viejos"); ver(not col("svbd_tickets") and not col("svbd_documents") and not col("svbd_ticketMessages") and not col("svbd_subscriptions"), "nube: sin tickets ni comprobantes")
+        ver("svbd_users/s2" in N and "svbd_users/u9" not in N and "svb_members/ana@taller.com" not in N and "svb_members/mateo@vb.com" in N, "nube: queda el equipo, se quita el acceso de clientes"); ver("svb_inbox/i1" in N and "svb_audit/a" in N, "nube: conserva consultas y auditoría")
+        ver(len(col("svbd_resources")) == len(sis) and all("notes" not in N[k] for k in col("svbd_clients")) and q.evaluate("S.clients.every((c) => c.ownerId === currentUser().id)"), "nube: sistemas y responsables"); ver(q.locator(".notice [data-act=blanco]").count() == 0, "no lo vuelve a ofrecer"); foto(q, "blanco-clientes")
+        q.evaluate("location.hash='#/dashboard'"); q.wait_for_timeout(300); foto(q, "blanco-resumen")
     b.close()
 print(f"{ok} controles bien, {len(errores)} con falla"); sys.exit(bool(errores))

@@ -92,7 +92,7 @@ function clientForm(c = {}) {
     ${field("Razón social *", `<input class="in" name="legalName" required value="${esc(c.legalName)}">`)}
     ${field("Nombre comercial", `<input class="in" name="tradeName" value="${esc(c.tradeName)}">`)}
     ${field("CUIT", `<input class="in" name="taxId" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
-    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
     ${field("Email", `<input class="in" name="email" type="email" value="${esc(c.email)}">`)}
     ${field("Teléfono / WhatsApp", `<input class="in" name="phone" value="${esc(c.phone)}">`)}
     ${field("Ciudad", `<input class="in" name="city" value="${esc(c.city ?? "Salta")}">`)}
