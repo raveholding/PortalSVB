@@ -52,18 +52,22 @@ function viewCloudGate() {
   if (Cloud.phase === "boot" || Cloud.phase === "loading") return `<div class="gate"><div class="gate-card" style="text-align:center"><div class="gate-logo" style="margin:0 auto 16px">VB</div><div class="spin"></div><b>${Cloud.phase === "boot" ? "Conectando con la nube…" : "Cargando tus datos…"}</b><p class="xs subtle" style="margin-top:6px">Sistema Integral SVB · Vincular Business</p></div></div>`;
   if (Cloud.phase === "error") return `<div class="gate"><div class="gate-card">${head("No pudimos conectar", esc(Cloud.error || "Error desconocido"))}<div style="margin-top:18px">${btn("Reintentar", "reload", { tone: "primary" })}</div>${DEV_LINE()}</div></div>${help}`;
   if (Cloud.phase === "pending") return `<div class="gate"><div class="gate-card">${head("Acceso pendiente", `La cuenta <b>${esc(Cloud.email)}</b> todavía no tiene acceso al sistema.`)}
-    <p class="small muted" style="margin-top:14px">${esc(Cloud.error || "Pedile al administrador que te dé de alta en Ajustes → Usuarios con este mismo email. Después volvé a ingresar.")}</p>
-    <div class="gate-foot">${btn("Reintentar", "reload", { tone: "primary" })}${btn("Ingresar con otra cuenta", "logout")}</div>${DEV_LINE()}</div></div>${help}`;
+    <p class="small muted" style="margin-top:14px">${esc(Cloud.error || "Si sos cliente, escribinos para que asociemos este email a tu empresa. Si sos del equipo, pedí el alta al administrador.")}</p>
+    <div class="gate-foot"><a class="btn outline" target="_blank" rel="noopener" href="${waLink("5493874484132", "Hola, creé mi cuenta en el portal con el email " + Cloud.email + " y necesito que la asocien a mi empresa.")}">${icon("wa")}Escribir por WhatsApp</a>${btn("Reintentar", "reload", { tone: "primary" })}${btn("Ingresar con otra cuenta", "logout")}</div>${DEV_LINE()}</div></div>${help}`;
+  if (Cloud.phase === "verify") return `<div class="gate"><div class="gate-card">${head("Confirmá tu correo", `Te mandamos un enlace a <b>${esc(Cloud.email)}</b>. Tocalo y volvé a esta pantalla.`)}
+    <p class="small muted" style="margin-top:14px">Es una sola vez. Si no lo ves, revisá la carpeta de spam.</p>
+    <div class="gate-foot">${btn("Ya lo confirmé", "gate-confirmar", { tone: "primary" })}${btn("Enviar de nuevo", "gate-reenviar")}${btn("Usar otra cuenta", "logout", { tone: "ghost" })}</div>${DEV_LINE()}</div></div>${help}`;
+  if (route() === "crear" && !GATE.visto) { GATE.visto = true; GATE.mode = "signup"; }
   const m = GATE.mode;
   return `<div class="gate"><div class="gate-card">
-    ${head(m === "signup" ? "Crear mi acceso" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el email con el que te dieron de alta." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
-    ${m === "login" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
+    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
+    ${m !== "reset" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
     <form id="gate-form" autocomplete="on">
       <input class="in" name="email" type="email" placeholder="tu@email.com" autocomplete="username" required value="${esc(GATE.email)}">
       ${m !== "reset" ? `<input class="in" name="pass" type="password" placeholder="${m === "signup" ? "Elegí una contraseña (mín. 6)" : "Contraseña"}" autocomplete="${m === "signup" ? "new-password" : "current-password"}" required minlength="6">` : ""}
-      <button class="btn primary" style="width:100%;height:44px" ${GATE.busy ? "disabled" : ""}>${GATE.busy ? "Un momento…" : m === "signup" ? "Crear acceso" : m === "reset" ? "Enviar enlace" : "Ingresar"}</button>
+      <button class="btn primary" style="width:100%;height:44px" ${GATE.busy ? "disabled" : ""}>${GATE.busy ? "Un momento…" : m === "signup" ? "Crear mi cuenta" : m === "reset" ? "Enviar enlace" : "Ingresar"}</button>
     </form>
-    <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primer ingreso: crear contraseña</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
+    <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primera vez: crear mi cuenta</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
     <div class="gate-foot"><span class="install-slot" data-big="1">${installBtn(true)}</span><a class="gbtn" href="#/contacto" style="text-decoration:none">${icon("chat")} ¿Necesitás ayuda? Escribinos</a></div>
     ${DEV_LINE()}</div></div>`;
 }
@@ -71,7 +75,7 @@ async function gateSubmit(f) {
   const d = formData(f); GATE.email = d.email || ""; GATE.busy = true; render();
   try {
     if (GATE.mode === "reset") { await CloudAuth.reset(d.email); toast("Te enviamos el enlace. Revisá tu correo (y la carpeta de spam)."); GATE.mode = "login"; }
-    else if (GATE.mode === "signup") { await CloudAuth.signup(d.email, d.pass); toast("Acceso creado"); }
+    else if (GATE.mode === "signup") { await CloudAuth.signup(d.email, d.pass); toast("Cuenta creada"); }
     else await CloudAuth.email(d.email, d.pass);
   } catch (e) { toast(e.message, "err"); }
   GATE.busy = false; if (!currentUser()) render();
@@ -298,6 +302,8 @@ Object.assign(A, {
   reload: () => location.reload(),
   logout: () => { if (Cloud.on) { UI.notifOpen = false; CloudAuth.logout().catch((e) => toast(e.message, "err")); } else { S.session.userId = null; save(); render(); } },
   "g-login": () => { GATE.busy = true; render(); CloudAuth.google().catch((e) => toast(e.message, "err")).finally(() => { GATE.busy = false; if (!currentUser()) render(); }); },
+  "gate-confirmar": async (el) => { el.disabled = true; try { if (!(await CloudAuth.confirmar())) toast("Todavía no figura confirmado. Tocá el enlace del correo y probá de nuevo.", "warn"); } finally { el.disabled = false; } },
+  "gate-reenviar": async () => { await CloudAuth.reenviar(); toast("Te lo mandamos de nuevo"); },
   "gate-mode": (el) => { GATE.mode = el.dataset.id; render(); },
   install: () => doInstall(),
   theme: () => { const next = themeIsLight() ? "dark" : "light"; try { localStorage.setItem("svb_theme", next); } catch { } applyTheme(); render(); },

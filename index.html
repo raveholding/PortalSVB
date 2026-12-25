@@ -939,6 +939,11 @@ async function cloudUser(u) {
     render();
     return;
   }
+  if (!Cloud.superadmin && !STAFF_SET.has(m.role) && !u.emailVerified) {
+    Cloud.phase = "verify";
+    render();
+    return;
+  }
   Cloud.member = m;
   Cloud.role = Cloud.superadmin ? "owner" : m.role;
   Cloud.cid = (m == null ? void 0 : m.clientId) || null;
@@ -971,7 +976,10 @@ async function cloudUser(u) {
   Cloud.phase = "ready";
   window.__svbStarted = true;
   audit("LOGIN", "users", me.id, null, { role: me.role, via: ((_b = (_a = u.providerData) == null ? void 0 : _a[0]) == null ? void 0 : _b.providerId) || "password" });
-  if (Cloud.staff) migrarPrivado();
+  if (Cloud.staff) {
+    migrarPrivado();
+    pendientesDelPortal();
+  }
   cloudPush();
   if (Cloud.staff) {
     leaderLoop();
@@ -985,6 +993,16 @@ async function cloudUser(u) {
   if (!location.hash || location.hash === "#" || location.hash.startsWith("#/acceso")) location.hash = isPortalUser() ? "" : "#/dashboard";
   render();
   inboxListen();
+  if (Cloud.portal) {
+    const k = "svb_alta_" + me.id;
+    let ya = false;
+    try {
+      ya = !!localStorage.getItem(k);
+      localStorage.setItem(k, "1");
+    } catch (e) {
+    }
+    if (!ya) notify({ kind: "alta", title: `${me.name} entró al portal`, body: clientName(me.clientId), link: "#/cliente?id=" + me.clientId, dedupe: "alta:" + me.id });
+  }
 }
 async function portalUser(m) {
   const { fs } = Cloud.fb;
@@ -1135,6 +1153,10 @@ function applySnap(c, snap) {
   }
 }
 function pendientesDelPortal() {
+  if (Cloud.ready && Cloud.manager) for (const n of S.notifications.filter((n2) => n2.kind === "alta")) {
+    const u = S.users.find((u2) => "alta:" + u2.id === n.dedupe);
+    if (u && !(u.entro >= n.at)) db.update("users", u.id, { entro: n.at }, { silent: true });
+  }
   if (!Cloud.ready || !Cloud.leader) return;
   for (const t of S.tickets.filter((t2) => t2.number == null).sort((a, b) => a.at.localeCompare(b.at))) db.update("tickets", t.id, { number: S.tickets.reduce((a, x) => Math.max(a, x.number || 0), 0) + 1 }, { silent: true });
   for (const n of S.notifications.filter((n2) => n2.tg)) {
@@ -1344,9 +1366,26 @@ const CloudAuth = {
       throw new Error(authMsg(e));
     }
   },
+  /* Relee la cuenta después de tocar el enlace del correo */
+  async confirmar() {
+    const u = Cloud.auth.currentUser;
+    await u.reload();
+    if (!Cloud.auth.currentUser.emailVerified) return false;
+    await u.getIdToken(true);
+    await cloudUser(Cloud.auth.currentUser);
+    return true;
+  },
+  async reenviar() {
+    try {
+      await Cloud.fb.auth.sendEmailVerification(Cloud.auth.currentUser);
+    } catch (e) {
+      throw new Error(authMsg(e));
+    }
+  },
   async signup(email, pass) {
     try {
-      await Cloud.fb.auth.createUserWithEmailAndPassword(Cloud.auth, email.trim(), pass);
+      const r = await Cloud.fb.auth.createUserWithEmailAndPassword(Cloud.auth, email.trim(), pass);
+      await Cloud.fb.auth.sendEmailVerification(r.user).catch((e) => console.warn("Correo de confirmación", e.message));
     } catch (e) {
       throw new Error(authMsg(e));
     }
@@ -3376,7 +3415,7 @@ function userForm(u = {}) {
   return `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(u.name)}">`)}${field("Email *", `<input class="in" name="email" type="email" value="${esc(u.email)}">`)}
     ${field("Rol", `<select class="in" name="role">${opts(Object.entries(ROLES), (_a = u.role) != null ? _a : "employee")}</select>`)}
     ${field("Empresa (sólo roles cliente)", `<select class="in" name="clientId">${opts([["", "—"], ...S.clients.map((c) => [c.id, c.tradeName || c.legalName])], u.clientId)}</select>`)}
-    ${typeof Cloud !== "undefined" && Cloud.on ? field("Contraseña inicial (opcional)", `<input class="in" name="initPass" type="password" autocomplete="new-password" minlength="6" placeholder="Mín. 6 caracteres">`, "Crea su acceso con email y contraseña. Si usa Gmail también puede entrar con «Continuar con Google» sin contraseña.") : field(u.pinHash ? "PIN de ingreso (dejar vacío para mantener)" : "PIN de ingreso (opcional)", `<input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="4 a 8 dígitos">`, u.pinHash ? `<label class="small muted"><input type="checkbox" name="pinClear"> Quitar PIN</label>` : "Si lo cargás, se pide al ingresar con este perfil.")}
+    ${typeof Cloud !== "undefined" && Cloud.on ? field("Contraseña inicial (sólo equipo)", `<input class="in" name="initPass" type="password" autocomplete="new-password" minlength="6" placeholder="Mín. 6 caracteres">`, "Para clientes dejala vacía: cada uno crea su cuenta la primera vez que entra.") : field(u.pinHash ? "PIN de ingreso (dejar vacío para mantener)" : "PIN de ingreso (opcional)", `<input class="in" name="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="4 a 8 dígitos">`, u.pinHash ? `<label class="small muted"><input type="checkbox" name="pinClear"> Quitar PIN</label>` : "Si lo cargás, se pide al ingresar con este perfil.")}
     <label class="row small muted full"><input type="checkbox" name="active" ${u.active !== false ? "checked" : ""}> Usuario activo</label></div>
     ${u.id && STAFF_ROLES.includes(u.role) ? `<div class="eyebrow" style="margin:16px 0 8px">Excepciones de permisos (sobre el rol)</div>
       <div class="tw card"><table><tbody>${PERMS.map(([p, d]) => {
@@ -3943,19 +3982,16 @@ Diferencia ${fmt.money(r2(cnt - exp), true)}`, { title: "Cerrar caja", ok: "Cerr
     tg.enabled = prev;
     toast(r.ok ? "Mensaje enviado a Telegram ✓" : "No se pudo enviar: " + ((_a = r.error) != null ? _a : "revise la configuración"), r.ok ? "ok" : "err");
   },
-  "user-new": (el) => {
-    var _a, _b;
-    return openModal(((_a = el == null ? void 0 : el.dataset) == null ? void 0 : _a.cid) ? "Dar acceso al portal" : "Nuevo usuario", userForm(((_b = el == null ? void 0 : el.dataset) == null ? void 0 : _b.cid) ? { role: "client_admin", clientId: el.dataset.cid, name: clientName(el.dataset.cid), email: db.get("clients", el.dataset.cid).email } : {}), { submit: (f) => {
-      const d = formData(f);
-      if (d.pin && !/^\d{4,8}$/.test(d.pin)) throw new Error("El PIN debe tener de 4 a 8 dígitos");
-      const nu = saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active });
-      if (d.pin) {
-        db.update("users", nu.id, { pinHash: pinHash(nu.id, d.pin) });
-      }
-      cloudInitPass(nu.email, d.initPass);
-      return Cloud.on ? `Usuario creado: ya puede ingresar con ${nu.email}` : "Usuario creado: ya puede ingresar";
-    } });
-  },
+  "user-new": () => openModal("Nuevo usuario", userForm(), { submit: (f) => {
+    const d = formData(f);
+    if (d.pin && !/^\d{4,8}$/.test(d.pin)) throw new Error("El PIN debe tener de 4 a 8 dígitos");
+    const nu = saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active });
+    if (d.pin) {
+      db.update("users", nu.id, { pinHash: pinHash(nu.id, d.pin) });
+    }
+    if (!nu.clientId) cloudInitPass(nu.email, d.initPass);
+    return Cloud.on ? `Usuario creado: ya puede ingresar con ${nu.email}` : "Usuario creado: ya puede ingresar";
+  } }),
   "user-edit": (el) => {
     const u = db.get("users", el.dataset.id);
     openModal("Editar usuario", userForm(u), { wide: true, submit: (f) => {
@@ -3967,7 +4003,7 @@ Diferencia ${fmt.money(r2(cnt - exp), true)}`, { title: "Cerrar caja", ok: "Cerr
       saveUser({ name: d.name.trim(), email: d.email.trim(), role: d.role, clientId: d.clientId || null, active: !!d.active, overrides: STAFF_ROLES.includes(d.role) ? ov : {} }, u.id);
       if (d.pinClear) db.update("users", u.id, { pinHash: null });
       else if (d.pin) db.update("users", u.id, { pinHash: pinHash(u.id, d.pin) });
-      cloudInitPass(d.email.trim(), d.initPass);
+      if (!d.clientId) cloudInitPass(d.email.trim(), d.initPass);
       return "Usuario actualizado";
     } });
   },
@@ -4293,7 +4329,7 @@ function viewCliente() {
         <div class="datos"><div><span>Abono</span>${fmt.money(subPrice(s))} por mes</div><div><span>Vence</span>${s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
         ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
-    ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${u.active ? pill("ok", "Activo") : pill("", "Inactivo")}</li>`).join("") || '<li class="empty">Todavía no puede entrar al portal</li>'}</ul>`, { action: can("settings.manage") ? btn("Dar acceso", "user-new", { sm: true, data: { cid: id } }) : "" })}
+    ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc(c.systemName))}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
     ${docs.length ? card("Comprobantes", `<ul class="list">${docs.map((d) => `<li class="row small"><span class="grow">${docLabel(d)}<div class="xs subtle">${fmt.date(d.issuedAt)}</div></span><b>${fmt.money(d.total)}</b>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`).join("")}</ul>`) : ""}
@@ -4364,6 +4400,15 @@ function leerSistema(f) {
   if (!/^https:\/\/[^\s]+\.[^\s]+/.test(d.endpoint)) throw new Error("La dirección tiene que empezar con https://");
   return __spreadProps(__spreadValues({}, d), { clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo, name: d.publicName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-") });
 }
+const URL_ALTA = "https://vincularbusiness.com.ar/portal/#/crear";
+function invitar(u) {
+  const c = db.get("clients", u.clientId), t = `Hola${u.name && u.name !== nombreDe(c) ? " " + u.name.split(" ")[0] : ""}! Ya podés entrar al portal de Vincular Business de ${nombreDe(c)}: ves el estado de tu sistema, tus pagos y pedís soporte.
+
+1. Entrá a ${URL_ALTA}
+2. Creá tu cuenta con este email: ${u.email}
+3. Confirmá el correo que te llega`;
+  openModal("Invitar a " + esc(u.name), `<p class="muted mb">Mandale este mensaje. La primera vez que entre crea su cuenta con su contraseña o con Google.</p><textarea class="in" id="inv-txt" rows="8" readonly>${esc(t)}</textarea>`, { footer: `<div class="modal-f">${btn("Copiar mensaje", "acc-copiar")}${telWa(c.phone) ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), t))}">${icon("wa")}Enviar por WhatsApp</a>` : ""}</div>` });
+}
 function subForm(s, cid) {
   var _a;
   const c = db.get("clients", cid);
@@ -4379,6 +4424,38 @@ const leerSub = (f) => {
   return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial };
 };
 Object.assign(A, {
+  "acc-nuevo": (el) => {
+    const c = db.get("clients", el.dataset.cid);
+    openModal("Invitar al portal", `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(nombreDe(c))}">`)}${field("Email *", `<input class="in" name="email" type="email" value="${esc(c.email)}">`, "Con este email crea su cuenta.")}
+    ${field("Qué puede hacer", `<select class="in" name="role">${opts([["client_admin", "Administrador: también pide cambios de plan"], ["client_user", "Usuario: ve y pide soporte"]])}</select>`, "", "full")}</div>`, { submitLabel: "Habilitar e invitar", submit: (f) => {
+      const d = formData(f);
+      const u = saveUser({ name: d.name.trim(), email: d.email.trim().toLowerCase(), role: d.role, clientId: c.id, active: true });
+      setTimeout(() => invitar(u), 60);
+      return "Acceso habilitado";
+    } });
+  },
+  "acc-invitar": (el) => invitar(db.get("users", el.dataset.id)),
+  "acc-copiar": async () => {
+    const x = $("#inv-txt");
+    try {
+      await navigator.clipboard.writeText(x.value);
+      toast("Mensaje copiado");
+    } catch (e) {
+      x.select();
+      toast("Copialo desde el cuadro", "warn");
+    }
+  },
+  "acc-reiniciar": async (el) => {
+    const u = db.get("users", el.dataset.id);
+    need("settings.manage");
+    if (!await ask(`Si ${u.email} ya tenía cuenta, le llega un correo para elegir una contraseña nueva. Si todavía no la creó, la crea al entrar.`, { title: "Reiniciar acceso", ok: "Reiniciar" })) return;
+    if (Cloud.on) await CloudAuth.reset(u.email).catch((e) => {
+      if (!/No existe/.test(e.message)) throw e;
+    });
+    db.update("users", u.id, { entro: null, active: true, pinHash: null });
+    render();
+    invitar(db.get("users", u.id));
+  },
   "blanco-no": () => {
     S.settings.inicio = nowISO();
     save();
@@ -4681,18 +4758,25 @@ function viewCloudGate() {
   if (Cloud.phase === "boot" || Cloud.phase === "loading") return `<div class="gate"><div class="gate-card" style="text-align:center"><div class="gate-logo" style="margin:0 auto 16px">VB</div><div class="spin"></div><b>${Cloud.phase === "boot" ? "Conectando con la nube…" : "Cargando tus datos…"}</b><p class="xs subtle" style="margin-top:6px">Sistema Integral SVB · Vincular Business</p></div></div>`;
   if (Cloud.phase === "error") return `<div class="gate"><div class="gate-card">${head("No pudimos conectar", esc(Cloud.error || "Error desconocido"))}<div style="margin-top:18px">${btn("Reintentar", "reload", { tone: "primary" })}</div>${DEV_LINE()}</div></div>${help}`;
   if (Cloud.phase === "pending") return `<div class="gate"><div class="gate-card">${head("Acceso pendiente", `La cuenta <b>${esc(Cloud.email)}</b> todavía no tiene acceso al sistema.`)}
-    <p class="small muted" style="margin-top:14px">${esc(Cloud.error || "Pedile al administrador que te dé de alta en Ajustes → Usuarios con este mismo email. Después volvé a ingresar.")}</p>
-    <div class="gate-foot">${btn("Reintentar", "reload", { tone: "primary" })}${btn("Ingresar con otra cuenta", "logout")}</div>${DEV_LINE()}</div></div>${help}`;
+    <p class="small muted" style="margin-top:14px">${esc(Cloud.error || "Si sos cliente, escribinos para que asociemos este email a tu empresa. Si sos del equipo, pedí el alta al administrador.")}</p>
+    <div class="gate-foot"><a class="btn outline" target="_blank" rel="noopener" href="${waLink("5493874484132", "Hola, creé mi cuenta en el portal con el email " + Cloud.email + " y necesito que la asocien a mi empresa.")}">${icon("wa")}Escribir por WhatsApp</a>${btn("Reintentar", "reload", { tone: "primary" })}${btn("Ingresar con otra cuenta", "logout")}</div>${DEV_LINE()}</div></div>${help}`;
+  if (Cloud.phase === "verify") return `<div class="gate"><div class="gate-card">${head("Confirmá tu correo", `Te mandamos un enlace a <b>${esc(Cloud.email)}</b>. Tocalo y volvé a esta pantalla.`)}
+    <p class="small muted" style="margin-top:14px">Es una sola vez. Si no lo ves, revisá la carpeta de spam.</p>
+    <div class="gate-foot">${btn("Ya lo confirmé", "gate-confirmar", { tone: "primary" })}${btn("Enviar de nuevo", "gate-reenviar")}${btn("Usar otra cuenta", "logout", { tone: "ghost" })}</div>${DEV_LINE()}</div></div>${help}`;
+  if (route() === "crear" && !GATE.visto) {
+    GATE.visto = true;
+    GATE.mode = "signup";
+  }
   const m = GATE.mode;
   return `<div class="gate"><div class="gate-card">
-    ${head(m === "signup" ? "Crear mi acceso" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el email con el que te dieron de alta." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
-    ${m === "login" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
+    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
+    ${m !== "reset" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
     <form id="gate-form" autocomplete="on">
       <input class="in" name="email" type="email" placeholder="tu@email.com" autocomplete="username" required value="${esc(GATE.email)}">
       ${m !== "reset" ? `<input class="in" name="pass" type="password" placeholder="${m === "signup" ? "Elegí una contraseña (mín. 6)" : "Contraseña"}" autocomplete="${m === "signup" ? "new-password" : "current-password"}" required minlength="6">` : ""}
-      <button class="btn primary" style="width:100%;height:44px" ${GATE.busy ? "disabled" : ""}>${GATE.busy ? "Un momento…" : m === "signup" ? "Crear acceso" : m === "reset" ? "Enviar enlace" : "Ingresar"}</button>
+      <button class="btn primary" style="width:100%;height:44px" ${GATE.busy ? "disabled" : ""}>${GATE.busy ? "Un momento…" : m === "signup" ? "Crear mi cuenta" : m === "reset" ? "Enviar enlace" : "Ingresar"}</button>
     </form>
-    <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primer ingreso: crear contraseña</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
+    <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primera vez: crear mi cuenta</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
     <div class="gate-foot"><span class="install-slot" data-big="1">${installBtn(true)}</span><a class="gbtn" href="#/contacto" style="text-decoration:none">${icon("chat")} ¿Necesitás ayuda? Escribinos</a></div>
     ${DEV_LINE()}</div></div>`;
 }
@@ -4708,7 +4792,7 @@ async function gateSubmit(f) {
       GATE.mode = "login";
     } else if (GATE.mode === "signup") {
       await CloudAuth.signup(d.email, d.pass);
-      toast("Acceso creado");
+      toast("Cuenta creada");
     } else await CloudAuth.email(d.email, d.pass);
   } catch (e) {
     toast(e.message, "err");
@@ -5125,6 +5209,18 @@ Object.assign(A, {
       GATE.busy = false;
       if (!currentUser()) render();
     });
+  },
+  "gate-confirmar": async (el) => {
+    el.disabled = true;
+    try {
+      if (!await CloudAuth.confirmar()) toast("Todavía no figura confirmado. Tocá el enlace del correo y probá de nuevo.", "warn");
+    } finally {
+      el.disabled = false;
+    }
+  },
+  "gate-reenviar": async () => {
+    await CloudAuth.reenviar();
+    toast("Te lo mandamos de nuevo");
   },
   "gate-mode": (el) => {
     GATE.mode = el.dataset.id;

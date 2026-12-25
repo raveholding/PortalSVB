@@ -24,7 +24,7 @@ FB = """(() => { const D = window.__D = %s; const snap = (p) => ({ id: p.split('
   getDoc: async (p) => snap(p), getDocs: async (q) => ({ docs: sel(q) }), setDoc: async (p, d) => { D[p] = d; }, updateDoc: async (p, d) => Object.assign(D[p], d),
   writeBatch: () => { const o = []; return { set: (p, d) => o.push([p, d]), delete: (p) => o.push([p]), commit: async () => { for (const [p, d] of o) d ? D[p] = JSON.parse(JSON.stringify(d)) : delete D[p]; emit(); } }; },
   onSnapshot: (q, a, b) => { const cb = typeof a === 'function' ? a : b; const seen = {}; const f = () => { if (typeof q === 'string') return cb(snap(q)); const s = sel(q), ch = []; for (const d of s) { const j = JSON.stringify(d.data()); if (seen[d.id] !== j) { ch.push({ type: d.id in seen ? 'modified' : 'added', doc: d }); seen[d.id] = j; } } for (const id of Object.keys(seen)) if (!s.some((d) => d.id === id)) { delete seen[id]; ch.push({ type: 'removed', doc: { id } }); } cb({ docs: s, docChanges: () => ch }); }; L.push(f); setTimeout(f, 5); return () => L.splice(L.indexOf(f), 1); } };
- window.FB = { app: { initializeApp: () => ({}) }, fs, auth: { getAuth: () => ({}), useDeviceLanguage() { }, getRedirectResult: async () => null, signOut: async () => { }, onAuthStateChanged: (_, cb) => setTimeout(() => cb({ email: '%s', emailVerified: %s, displayName: 'Ana', providerData: [] }), 10) } }; })();"""
+ window.FB = { app: { initializeApp: () => ({}) }, fs, auth: { getAuth: () => ({}), useDeviceLanguage() { }, getRedirectResult: async () => null, signOut: async () => { }, sendEmailVerification: async () => { window.__mail = 1; }, onAuthStateChanged: (a, cb) => setTimeout(() => cb(a.currentUser = { reload: async () => { a.currentUser.emailVerified = !!window.__conf; }, getIdToken: async () => '', email: '%s', emailVerified: %s, displayName: 'Ana', providerData: [] }), 10) } }; })();"""
 def base():
     c = lambda **k: k
     return {"svb_members/ana@taller.com": c(role="client_admin", clientId="c1", active=True, name="Ana"), "svb_meta/main": c(settings={"company": "Vincular Business"}, rolePerms={}, seq={}, metrics={}, createdAt=iso(now)), "svb_meta/public": c(company="Vincular Business"),
@@ -84,6 +84,9 @@ with sync_playwright() as p:
         ver(pg.evaluate("verifyAudit().ok"), "auditoría íntegra")
     # ───── nube (Firebase simulado) ─────
     pg = pagina(1280, 860, "", FB % (json.dumps(base()), "ana@taller.com", "false")); pg.wait_for_timeout(900)
+    ver("Confirmá tu correo" in pg.inner_text("#root") and pg.evaluate("S.clients.length") == 0, "nube: sin confirmar el correo no ve datos"); foto(pg, "alta-confirmar")
+    pg.click("[data-act=gate-confirmar]"); pg.wait_for_timeout(200); ver(pg.locator("[data-route=portal]").count() == 0, "nube: no alcanza con tocar el botón")
+    pg.click("[data-act=gate-reenviar]"); pg.evaluate("window.__conf = true"); pg.click("[data-act=gate-confirmar]"); pg.wait_for_timeout(900)
     entro = pg.locator("[data-route=portal]").count() == 1; ver(entro, "nube: el cliente entra a su portal")
     if entro and "--nube" not in sys.argv:
         ver(pg.evaluate("S.tickets.length === 1 && S.clients.length === 1"), "nube: sólo ve lo suyo")
@@ -94,6 +97,7 @@ with sync_playwright() as p:
         D.update({"svbd_documents/viejo": {"id": "viejo", "clientId": "c1", "type": "receipt", "total": 5, "pos": 1, "number": 1, "status": "issued", "issuedAt": iso(now), "_cid": "c1"}, "svbd_users/s2": {"id": "s2", "name": "Mateo", "email": "mateo@vb.com", "role": "partner", "active": True, "_cid": None}, "svb_inbox/i1": {"updatedAt": 1, "createdAt": 1, "name": "x", "status": "new", "messages": []}, "svb_audit/a": {"id": 1, "hash": "h", "ts": iso(now), "prev": "", "actorName": "x", "actorRole": "owner", "action": "X", "table": "system"}})
         q = pagina(1280, 860, "", FB % (json.dumps(D), "vincularbusiness@gmail.com", "true")); q.wait_for_timeout(2600)
         ver(q.evaluate("Cloud.ready && Cloud.leader"), "nube: entra el equipo"); 
+        ver(q.evaluate("!!S.users.find((u) => u.id === 'u9').entro"), "nube: el equipo ve que el cliente ya entró")
         ver(q.evaluate("Object.values(__D).find((v) => v.subject === 'Ayuda').number") == 8, "nube: numeración correlativa")
         ver(q.evaluate("__D['svbd_ticketMessages/m1']._cid === null && !('notes' in __D['svbd_clients/c1']) && __D['svbd_clientPrivate/c1'].notes === 'paga siempre tarde' && __D['svbd_clientPrivate/c1']._cid === null"), "nube: lo interno queda fuera del alcance del cliente")
         # empezar en blanco, en la nube
@@ -105,6 +109,9 @@ with sync_playwright() as p:
         ver(len(col("svbd_clients")) == 11 and "svbd_clients/c1" not in N, "nube: 11 clientes, sin los viejos"); ver(not col("svbd_tickets") and not col("svbd_documents") and not col("svbd_ticketMessages") and not col("svbd_subscriptions"), "nube: sin tickets ni comprobantes")
         ver("svbd_users/s2" in N and "svbd_users/u9" not in N and "svb_members/ana@taller.com" not in N and "svb_members/mateo@vb.com" in N, "nube: queda el equipo, se quita el acceso de clientes"); ver("svb_inbox/i1" in N and "svb_audit/a" in N, "nube: conserva consultas y auditoría")
         ver(len(col("svbd_resources")) == len(sis) and all("notes" not in N[k] for k in col("svbd_clients")) and q.evaluate("S.clients.every((c) => c.ownerId === currentUser().id)"), "nube: sistemas y responsables"); ver(q.locator(".notice [data-act=blanco]").count() == 0, "no lo vuelve a ofrecer"); foto(q, "blanco-clientes")
+        q.evaluate("location.hash='#/cliente?id=c-sebachavez'"); q.wait_for_timeout(300); q.click("[data-act=acc-nuevo]"); q.wait_for_timeout(100); q.click(".modal-f .primary"); q.wait_for_timeout(900)
+        ver("#/crear" in q.input_value("#inv-txt") and "schavezcarservice@gmail.com" in q.input_value("#inv-txt"), "invitación con enlace y email"); foto(q, "alta-invitar"); ver(q.evaluate("__D['svb_members/schavezcarservice@gmail.com']?.clientId === 'c-sebachavez'"), "nube: email habilitado"); q.click("[data-act=modal-close]")
+        z = pagina(390, 844, "#/crear", (FB % (json.dumps(base()), "x", "false")).replace("cb(a.currentUser = {", "cb(null && {")); z.wait_for_timeout(500); ver("Creá tu cuenta" in z.inner_text("#root"), "el enlace abre la creación de cuenta"); foto(z, "alta-crear")
         q.evaluate("location.hash='#/dashboard'"); q.wait_for_timeout(300); foto(q, "blanco-resumen")
     b.close()
 print(f"{ok} controles bien, {len(errores)} con falla"); sys.exit(bool(errores))

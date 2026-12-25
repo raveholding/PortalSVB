@@ -15,7 +15,8 @@ service cloud.firestore {
     function role() { return get(memberPath()).data.role; }
     function staff() { return superadmin() || (isMember() && role() in ['owner', 'partner', 'admin', 'employee', 'seller', 'technician']); }
     function manager() { return superadmin() || (isMember() && role() in ['owner', 'partner']); }
-    function portal() { return !superadmin() && isMember() && role() in ['client_admin', 'client_user']; }
+    // El cliente crea su propia cuenta: sin confirmar el correo no ve nada (evita que otro se registre con su email).
+    function portal() { return !superadmin() && isMember() && request.auth.token.email_verified == true && role() in ['client_admin', 'client_user']; }
     function myCid() { return get(memberPath()).data.clientId; }
 
     // Quién tiene acceso y con qué rol (lo administran Dueño/Socio desde Ajustes → Usuarios)

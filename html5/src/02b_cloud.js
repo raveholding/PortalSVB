@@ -100,6 +100,8 @@ async function cloudUser(u) {
   try { const snap = await fs.getDoc(fs.doc(Cloud.db, "svb_members", Cloud.email)); m = snap.exists() ? snap.data() : null; }
   catch (e) { if (!Cloud.superadmin) { Cloud.phase = "pending"; render(); return; } }
   if ((!m || m.active === false) && !Cloud.superadmin) { Cloud.phase = "pending"; render(); return; }
+  // El cliente crea su propia cuenta: antes de mostrarle datos tiene que probar que el correo es suyo.
+  if (!Cloud.superadmin && !STAFF_SET.has(m.role) && !u.emailVerified) { Cloud.phase = "verify"; render(); return; }
   Cloud.member = m; Cloud.role = Cloud.superadmin ? "owner" : m.role; Cloud.cid = m?.clientId || null;
 
   if (Cloud.staff) {
@@ -123,13 +125,14 @@ async function cloudUser(u) {
   Cloud.ready = true; Cloud.phase = "ready";
   window.__svbStarted = true;
   audit("LOGIN", "users", me.id, null, { role: me.role, via: u.providerData?.[0]?.providerId || "password" });
-  if (Cloud.staff) migrarPrivado();
+  if (Cloud.staff) { migrarPrivado(); pendientesDelPortal(); }
   cloudPush();
   if (Cloud.staff) { leaderLoop(); try { processExpirations(); } catch (e) { console.error(e); } }
   startMonitor();
   if (!location.hash || location.hash === "#" || location.hash.startsWith("#/acceso")) location.hash = isPortalUser() ? "" : "#/dashboard";
   render();
   inboxListen();
+  if (Cloud.portal) { const k = "svb_alta_" + me.id; let ya = false; try { ya = !!localStorage.getItem(k); localStorage.setItem(k, "1"); } catch { } if (!ya) notify({ kind: "alta", title: `${me.name} entró al portal`, body: clientName(me.clientId), link: "#/cliente?id=" + me.clientId, dedupe: "alta:" + me.id }); }
 }
 
 async function portalUser(m) {
@@ -230,6 +233,7 @@ function applySnap(c, snap) {
 
 /* Lo que crea un cliente desde su portal lo completa el equipo líder: número correlativo del ticket y aviso por Telegram. */
 function pendientesDelPortal() {
+  if (Cloud.ready && Cloud.manager) for (const n of S.notifications.filter((n) => n.kind === "alta")) { const u = S.users.find((u) => "alta:" + u.id === n.dedupe); if (u && !(u.entro >= n.at)) db.update("users", u.id, { entro: n.at }, { silent: true }); }
   if (!Cloud.ready || !Cloud.leader) return;
   for (const t of S.tickets.filter((t) => t.number == null).sort((a, b) => a.at.localeCompare(b.at))) db.update("tickets", t.id, { number: S.tickets.reduce((a, x) => Math.max(a, x.number || 0), 0) + 1 }, { silent: true });
   for (const n of S.notifications.filter((n) => n.tg)) { n.tg = false; save(); if (Date.now() - new Date(n.at) < 864e5) sendTelegram(n.severity, n.title + (n.body ? "\n" + n.body : "")); }
@@ -358,7 +362,10 @@ const CloudAuth = {
     catch (e) { if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment", "auth/cancelled-popup-request"].includes(e.code)) return auth.signInWithRedirect(Cloud.auth, p); throw new Error(authMsg(e)); }
   },
   async email(email, pass) { try { await Cloud.fb.auth.signInWithEmailAndPassword(Cloud.auth, email.trim(), pass); } catch (e) { throw new Error(authMsg(e)); } },
-  async signup(email, pass) { try { await Cloud.fb.auth.createUserWithEmailAndPassword(Cloud.auth, email.trim(), pass); } catch (e) { throw new Error(authMsg(e)); } },
+  /* Relee la cuenta después de tocar el enlace del correo */
+  async confirmar() { const u = Cloud.auth.currentUser; await u.reload(); if (!Cloud.auth.currentUser.emailVerified) return false; await u.getIdToken(true); await cloudUser(Cloud.auth.currentUser); return true; },
+  async reenviar() { try { await Cloud.fb.auth.sendEmailVerification(Cloud.auth.currentUser); } catch (e) { throw new Error(authMsg(e)); } },
+  async signup(email, pass) { try { const r = await Cloud.fb.auth.createUserWithEmailAndPassword(Cloud.auth, email.trim(), pass); await Cloud.fb.auth.sendEmailVerification(r.user).catch((e) => console.warn("Correo de confirmación", e.message)); } catch (e) { throw new Error(authMsg(e)); } },
   async reset(email) { try { await Cloud.fb.auth.sendPasswordResetEmail(Cloud.auth, email.trim()); } catch (e) { throw new Error(authMsg(e)); } },
   async logout() { try { audit("LOGOUT", "users", currentUser()?.id, null, null); await cloudPush(); } catch { } await Cloud.fb.auth.signOut(Cloud.auth); location.hash = ""; },
   /* Crea la cuenta de acceso de otra persona sin cerrar la sesión actual (app secundaria) */
