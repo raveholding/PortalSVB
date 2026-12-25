@@ -79,7 +79,7 @@ function seedState() {
       { id: "pg1", siteId: "site1", slug: "", title: "Inicio", kind: "page", status: "published", version: 1, publishedAt: ago(60 * 24 * 6),
         blocks: { heroTitle: "Software a medida para tu comercio", heroText: "Gestión, digitalización y fidelización para comercios y servicios de Argentina.", features: ["Sistemas a medida", "Facturación electrónica ARCA", "Automatizaciones con IA"], cta: "Pedí una demo", leadForm: true } },
       { id: "pg2", siteId: "site1", slug: "demo-gratis", title: "Landing · Demo gratis", kind: "landing", status: "published", version: 1, publishedAt: ago(60 * 24 * 12),
-        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Probalo gratis: turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true } },
+        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true } },
       { id: "pg3", siteId: "site1", slug: "gimnasios", title: "Landing · Gimnasios", kind: "landing", status: "draft", version: 0, publishedAt: null,
         blocks: { heroTitle: "Gestioná tu gimnasio sin planillas", heroText: "Socios, cuotas, rutinas y asistencia desde el celular.", features: ["Control de cuotas", "Rutinas por alumno", "Recordatorios por WhatsApp"], cta: "Solicitar demo", leadForm: true } },
     ],

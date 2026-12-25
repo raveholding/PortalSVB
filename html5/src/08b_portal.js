@@ -24,7 +24,7 @@ const estadoServicio = (d) => {
 };
 const bloqueVence = (d) => {
   const { s, p, e } = d, pi = pagoInformado(d.cid); if (!s) return "";
-  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, prueba: `Tu prueba gratis termina ${enDias(e.dias)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
+  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, prueba: `Vence ${enDias(e.dias)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
   return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p?.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${fmt.money(subPrice(s))} por mes${txt ? ". " + txt + "." : "."}</p>
     ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${p?.name || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}Pedir datos de pago</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
 };

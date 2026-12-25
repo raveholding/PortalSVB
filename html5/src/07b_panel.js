@@ -162,9 +162,9 @@ function subForm(s, cid) {
   return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === s?.planId).map((p) => [p.id, `${p.name} · ${fmt.money(p.price)}`]), s?.planId)}</select>`)}
     ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${s?.priceOverride ?? ""}">`, "Vacío: usa el precio del plan.")}
     ${field("Vence", `<input class="in" type="date" name="vence" value="${s ? s.vence || "" : sumarMeses(todayISO(), 1)}">`)}
-    <label class="row small muted" style="margin-top:22px"><input type="checkbox" name="trial" ${s?.trial ? "checked" : ""}> Es una prueba gratis</label></div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
+    </div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
 }
-const leerSub = (f) => { need("billing.manage"); const d = formData(f); if (!d.planId) throw new Error("Elegí un plan"); return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial }; };
+const leerSub = (f) => { need("billing.manage"); const d = formData(f); if (!d.planId) throw new Error("Elegí un plan"); return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: false }; };
 Object.assign(A, {
   "acc-nuevo": (el) => { const c = db.get("clients", el.dataset.cid); openModal("Invitar al portal", `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(nombreDe(c))}">`)}${field("Email *", `<input class="in" name="email" type="email" value="${esc(c.email)}">`, "Con este email crea su cuenta.")}
     ${field("Qué puede hacer", `<select class="in" name="role">${opts([["client_admin", "Administrador: también pide cambios de plan"], ["client_user", "Usuario: ve y pide soporte"]])}</select>`, "", "full")}</div>`, { submitLabel: "Habilitar e invitar", submit: (f) => { const d = formData(f); const u = saveUser({ name: d.name.trim(), email: d.email.trim().toLowerCase(), role: d.role, clientId: c.id, active: true }); setTimeout(() => invitar(u), 60); return "Acceso habilitado"; } }); },

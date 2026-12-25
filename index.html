@@ -1692,7 +1692,7 @@ function seedState() {
         status: "published",
         version: 1,
         publishedAt: ago(60 * 24 * 12),
-        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Probalo gratis: turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true }
+        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true }
       },
       {
         id: "pg3",
@@ -2486,7 +2486,7 @@ function subEstado(s) {
   const dias = diasHasta(s.vence);
   if (s.status === "suspended") return { k: "suspendida", dias };
   if (!s.vence) return { k: "sinfecha", dias: null };
-  return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : s.trial ? "prueba" : "aldia", dias };
+  return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : "aldia", dias };
 }
 const enDias = (d) => d == null ? "" : d === 0 ? "hoy" : d === 1 ? "mañana" : d > 1 ? `en ${d} días` : d === -1 ? "ayer" : `hace ${-d} días`;
 const pagoInformado = (cid) => S.tickets.find((t) => t.clientId === cid && t.category === "facturacion" && t.subject.startsWith("Pago informado") && !["resolved", "closed"].includes(t.status));
@@ -2495,7 +2495,7 @@ const telWa = (p) => {
   return !n ? "" : n.startsWith("54") ? n : "549" + n;
 };
 function textoAviso(c, s) {
-  const e = subEstado(s), n = c.tradeName || c.legalName, que = (s == null ? void 0 : s.trial) ? "la prueba gratis" : "el plan", f = fmt.date(s == null ? void 0 : s.vence);
+  const e = subEstado(s), n = c.tradeName || c.legalName, que = "el plan", f = fmt.date(s == null ? void 0 : s.vence);
   const cierre = " Podés avisar tu pago desde el portal: https://vincularbusiness.com.ar/portal/";
   if (e.k === "porvencer" || e.k === "prueba") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Lo renovamos así seguís sin cortes?${cierre}`;
   if (e.k === "gracia" || e.k === "vencida") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} venció el ${f}. Tu sistema sigue funcionando y tus datos están guardados. ¿Coordinamos el pago para dejarlo al día?${cierre}`;
@@ -3661,7 +3661,7 @@ function portalRecomienda(c) {
   var _a, _b;
   const code = "VB-" + String(c.id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase();
   const name = c.tradeName || c.legalName;
-  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. El primer mes es gratis. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(((_a = S.settings.channels) == null ? void 0 : _a.whatsapp) || "5493874484132").replace(/\D/g, "")}`);
+  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(((_a = S.settings.channels) == null ? void 0 : _a.whatsapp) || "5493874484132").replace(/\D/g, "")}`);
   const aviso = encodeURIComponent(`Hola Vincular Business, les recomendé un negocio. Mi código es ${code}. El negocio es: `);
   return `<div class="card mb" style="padding:20px 24px;background:rgba(255,122,26,.06);box-shadow:inset 0 0 0 1px rgba(255,122,26,.25)">
     <div class="row between" style="flex-wrap:wrap;gap:14px"><div><b style="font-size:17px">Recomendá y ganá</b>
@@ -4686,13 +4686,13 @@ function subForm(s, cid) {
   return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === (s == null ? void 0 : s.planId)).map((p) => [p.id, `${p.name} · ${fmt.money(p.price)}`]), s == null ? void 0 : s.planId)}</select>`)}
     ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${(_a = s == null ? void 0 : s.priceOverride) != null ? _a : ""}">`, "Vacío: usa el precio del plan.")}
     ${field("Vence", `<input class="in" type="date" name="vence" value="${s ? s.vence || "" : sumarMeses(todayISO(), 1)}">`)}
-    <label class="row small muted" style="margin-top:22px"><input type="checkbox" name="trial" ${(s == null ? void 0 : s.trial) ? "checked" : ""}> Es una prueba gratis</label></div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
+    </div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
 }
 const leerSub = (f) => {
   need("billing.manage");
   const d = formData(f);
   if (!d.planId) throw new Error("Elegí un plan");
-  return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial };
+  return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: false };
 };
 Object.assign(A, {
   "acc-nuevo": (el) => {
@@ -4912,7 +4912,7 @@ const estadoServicio = (d) => {
 const bloqueVence = (d) => {
   const { s, p, e } = d, pi = pagoInformado(d.cid);
   if (!s) return "";
-  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, prueba: `Tu prueba gratis termina ${enDias(e.dias)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
+  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, prueba: `Vence ${enDias(e.dias)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
   return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${fmt.money(subPrice(s))} por mes${txt ? ". " + txt + "." : "."}</p>
     ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${(p == null ? void 0 : p.name) || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}Pedir datos de pago</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
 };
@@ -5787,7 +5787,7 @@ function printContrato(id) {
     <ol>
       <li><b>Objeto.</b> El Proveedor brinda al Cliente el uso del sistema de gestión Vincular Business${res.length ? " y los servicios: " + res.map((r) => esc(r.publicName || r.name)).join(", ") : ""}, con su implementación, actualizaciones, respaldo de datos en la nube y soporte.</li>
       <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L("")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
-      <li><b>Prueba sin cargo.</b> El primer mes es sin cargo. Al terminar, el Cliente decide si activa el plan. No hay cobros ni renovaciones automáticas.</li>
+      <li><b>Activación.</b> El servicio se activa al contratar el plan. No hay cobros ni renovaciones automáticas.</li>
       <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
       <li><b>Falta de pago.</b> Si un período no se paga, el Proveedor avisa al Cliente por el sistema y por WhatsApp para regularizarlo.</li>
       <li><b>Soporte.</b> Por WhatsApp ${esc(DEV.wa)}, por el portal del cliente y la página de soporte, en días y horarios hábiles.</li>
