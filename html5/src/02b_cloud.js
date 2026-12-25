@@ -105,8 +105,13 @@ async function cloudUser(u) {
   Cloud.member = m; Cloud.role = Cloud.superadmin ? "owner" : m.role; Cloud.cid = m?.clientId || null;
 
   if (Cloud.staff) {
-    const meta = await fs.getDoc(fs.doc(Cloud.db, "svb_meta", "main")).catch(() => null);
-    if (!meta || !meta.exists()) {
+    // La carga inicial pisa lo guardado: sólo se hace si la nube CONFIRMA que está vacía. Un corte de internet no es una nube vacía.
+    const sinNube = () => new Error("No se pudo leer la nube. Revisá tu conexión y tocá Reintentar: tus datos están guardados.");
+    const meta = await fs.getDoc(fs.doc(Cloud.db, "svb_meta", "main")).catch(() => { throw sinNube(); });
+    if (!meta.exists()) {
+      if (meta.metadata?.fromCache) throw sinNube();
+      const hay = await fs.getDocs(fs.query(fs.collection(Cloud.db, "svbd_clients"), fs.limit(1))).catch(() => { throw sinNube(); });
+      if (hay.docs.length || hay.metadata?.fromCache) throw sinNube();
       if (!Cloud.manager) { Cloud.phase = "pending"; Cloud.error = "El sistema todavía no fue inicializado por un administrador."; render(); return; }
       await cloudBootstrap(u);
     }

@@ -1075,7 +1075,7 @@ function cloudStop() {
   Cloud.auditSent = /* @__PURE__ */ new Set();
 }
 async function cloudUser(u) {
-  var _a, _b;
+  var _a, _b, _c, _d;
   cloudStop();
   S = emptyState();
   Cloud.user = u;
@@ -1117,8 +1117,16 @@ async function cloudUser(u) {
   Cloud.role = Cloud.superadmin ? "owner" : m.role;
   Cloud.cid = (m == null ? void 0 : m.clientId) || null;
   if (Cloud.staff) {
-    const meta = await fs.getDoc(fs.doc(Cloud.db, "svb_meta", "main")).catch(() => null);
-    if (!meta || !meta.exists()) {
+    const sinNube = () => new Error("No se pudo leer la nube. Revisá tu conexión y tocá Reintentar: tus datos están guardados.");
+    const meta = await fs.getDoc(fs.doc(Cloud.db, "svb_meta", "main")).catch(() => {
+      throw sinNube();
+    });
+    if (!meta.exists()) {
+      if ((_a = meta.metadata) == null ? void 0 : _a.fromCache) throw sinNube();
+      const hay = await fs.getDocs(fs.query(fs.collection(Cloud.db, "svbd_clients"), fs.limit(1))).catch(() => {
+        throw sinNube();
+      });
+      if (hay.docs.length || ((_b = hay.metadata) == null ? void 0 : _b.fromCache)) throw sinNube();
       if (!Cloud.manager) {
         Cloud.phase = "pending";
         Cloud.error = "El sistema todavía no fue inicializado por un administrador.";
@@ -1144,7 +1152,7 @@ async function cloudUser(u) {
   Cloud.ready = true;
   Cloud.phase = "ready";
   window.__svbStarted = true;
-  audit("LOGIN", "users", me.id, null, { role: me.role, via: ((_b = (_a = u.providerData) == null ? void 0 : _a[0]) == null ? void 0 : _b.providerId) || "password" });
+  audit("LOGIN", "users", me.id, null, { role: me.role, via: ((_d = (_c = u.providerData) == null ? void 0 : _c[0]) == null ? void 0 : _d.providerId) || "password" });
   if (Cloud.staff) {
     migrarPrivado();
     pendientesDelPortal();
