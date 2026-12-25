@@ -1,17 +1,20 @@
 <script>
 /* ════════════════════ VIGILANCIA 24/7 ════════════════════
-   Los sistemas se revisan cada 15 minutos desde GitHub Actions (monitor/revisar.mjs), aunque nadie
-   tenga el portal abierto. Acá se lee ese resultado; lo que no esté en la lista se revisa desde
+   Los sistemas se revisan cada 15 minutos desde Supabase (supabase/functions/monitor), aunque nadie
+   tenga el portal abierto. GitHub Actions (monitor/revisar.mjs) queda como respaldo. Acá se lee ese resultado; lo que no esté en la lista se revisa desde
    el portal mientras alguien del equipo lo tenga abierto. */
-const ESTADO_URL = "https://raw.githubusercontent.com/raveholding/PortalSVB/monitor-estado/estado.json";
+const ESTADO_URLS = ["https://rdvwrrroerxikfqvpgnh.supabase.co/functions/v1/monitor", "https://raw.githubusercontent.com/raveholding/PortalSVB/monitor-estado/estado.json"];
 const ESTADO = { data: null, t: 0 };
 const claveUrl = (u) => { try { const x = new URL(u); return (x.host + x.pathname).toLowerCase().replace(/\/+$/, ""); } catch { return ""; } };
 async function cargarEstado(force = false) {
   if (!force && Date.now() - ESTADO.t < 4 * 60e3) return; ESTADO.t = Date.now();
-  try {
-    const r = await fetch(ESTADO_URL + "?t=" + Math.floor(Date.now() / 24e4), { cache: "no-store" }); if (!r.ok) return;
-    const d = await r.json(); if (d && d.sistemas) ESTADO.data = d;
-  } catch { /* sin señal: queda la última lectura */ }
+  for (const u of ESTADO_URLS) {
+    try {
+      const r = await fetch(u + "?t=" + Math.floor(Date.now() / 24e4), { cache: "no-store" }); if (!r.ok) continue;
+      const d = await r.json(); if (d && d.sistemas && (!ESTADO.data || d.generado > ESTADO.data.generado)) ESTADO.data = d;
+      if (vigilanciaAlDia()) return;
+    } catch { /* sin señal: prueba la otra dirección o queda la última lectura */ }
+  }
 }
 const vigilanciaAlDia = () => !!ESTADO.data && Date.now() - Date.parse(ESTADO.data.generado) < 90 * 60e3;
 const vigilado = (r) => ESTADO.data?.sistemas[claveUrl(r.endpoint)] || null;
@@ -42,6 +45,9 @@ const atrasada = (v) => { const u = ultimaVB(); return !!(v && u && v.split(".")
 const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
 const SISTEMAS_VB = /*SISTEMAS*/[];
+/* El portero dejó de publicarse suelto: pasa a formar parte del sistema de seguridad integral */
+const RETIRADOS = new Set(["raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
+function quitarRetirados() { for (const r of S.resources.filter((r) => r.active && RETIRADOS.has(claveUrl(r.endpoint)))) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } }
 const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {

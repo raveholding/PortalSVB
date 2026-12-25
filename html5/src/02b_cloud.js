@@ -100,8 +100,8 @@ async function cloudUser(u) {
   try { const snap = await fs.getDoc(fs.doc(Cloud.db, "svb_members", Cloud.email)); m = snap.exists() ? snap.data() : null; }
   catch (e) { if (!Cloud.superadmin) { Cloud.phase = "pending"; render(); return; } }
   if ((!m || m.active === false) && !Cloud.superadmin) { Cloud.phase = "pending"; render(); return; }
-  // El cliente crea su propia cuenta: antes de mostrarle datos tiene que probar que el correo es suyo.
-  if (!Cloud.superadmin && !STAFF_SET.has(m.role) && !u.emailVerified) { Cloud.phase = "verify"; render(); return; }
+  // Cada uno crea su propia cuenta: antes de mostrar datos hay que probar que el correo es suyo (clientes y equipo).
+  if (!Cloud.superadmin && !u.emailVerified) { Cloud.phase = "verify"; render(); return; }
   Cloud.member = m; Cloud.role = Cloud.superadmin ? "owner" : m.role; Cloud.cid = m?.clientId || null;
 
   if (Cloud.staff) {

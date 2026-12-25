@@ -39,7 +39,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: ver(False, "error JS: " + str(e)))
         def ruta(r):
             u = r.request.url
-            if "estado.json" in u: return r.fulfill(json=ESTADO, headers={"access-control-allow-origin": "*"})
+            if "functions/v1/monitor" in u: return r.fulfill(json=ESTADO, headers={"access-control-allow-origin": "*"})
             return r.continue_() if u.startswith("file") else r.abort()
         pg.route("**/*", ruta)
         if init: pg.add_init_script(init)
@@ -66,7 +66,7 @@ with sync_playwright() as p:
         ver(pg.evaluate("(() => { const s = activeSub('c-sebachavez'); return s.vence === sumarMeses(addDays(todayISO(), 3), 3) && S.documents.length === 1 && S.documents[0].total === 249375 && subEstado(s).k === 'aldia'; })()"), modo + ": el pago corre el vencimiento y emite recibo")
         # importar y reasignar sistemas
         pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); pg.evaluate("S.resources = S.resources.filter((r) => r.clientId); render()"); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
-        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 14, modo + ": agrega los sistemas que faltan")
+        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 12, modo + ": agrega los sistemas que faltan")
         ver(pg.evaluate("S.alerts.filter((a) => a.status === 'open').length") == 1, modo + ": una sola alerta por la caída")
         ver(pg.evaluate("ultimaVB() === '27.97' && atrasada('27.64') && !atrasada('29.8') && !atrasada('3.8.2')"), modo + ": última versión VB")
         pg.fill("[data-filtra]", "taller"); ver(pg.locator("#sis-tabla tbody tr:visible").count() == 3, modo + ": filtro de sistemas")

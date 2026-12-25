@@ -128,6 +128,7 @@ function startMonitor() {
   const tick = async () => {
     await cargarEstado();
     if (cloud && (!Cloud.ready || !Cloud.leader)) { rerenderIf(["dashboard", "monitor", "portal"], true); return; }
+    quitarRetirados();
     const act = S.resources.filter((r) => r.active && r.status !== "maintenance" && !aplicarVigilancia(r));
     if (S.settings.simulate) { for (const r of act.filter((r) => !r.paused && !isHttpRes(r))) heartbeat(r); watchdog(); save(); }
     Promise.all(act.filter(isHttpRes).map((r) => realCheck(r).catch(() => { }))).then(() => {

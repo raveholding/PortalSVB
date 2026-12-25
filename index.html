@@ -939,7 +939,7 @@ async function cloudUser(u) {
     render();
     return;
   }
-  if (!Cloud.superadmin && !STAFF_SET.has(m.role) && !u.emailVerified) {
+  if (!Cloud.superadmin && !u.emailVerified) {
     Cloud.phase = "verify";
     render();
     return;
@@ -1613,9 +1613,9 @@ function realState({ ownerName, ownerEmail }) {
   const C = (id, o) => __spreadValues({ id, taxId: "", city: "Salta", status: "active", ownerId: "u1", createdAt: at }, o);
   s.clients = [
     C("c-medicinalterps", { legalName: "Terpenos Medicinales – Asociación Civil", tradeName: "Medicinal Terps", taxCondition: "Exento", email: "medicinalterps@gmail.com", phone: "", industry: "ONG · cannabis medicinal", web: "https://raveholding.github.io/Medicinal-Terps/", notes: "Sistema VB v3.5: sitio público + panel interno (PWA). Nube Supabase (São Paulo)." }),
-    C("c-cannabismatica", { legalName: "Fundación Cannabismatica Investigación y Desarrollo", tradeName: "Cannabismatica I+D", taxCondition: "Exento", email: "", phone: "", industry: "ONG · cannabis medicinal (Ley 27.350 · REPROCANN)", web: "https://raveholding.github.io/Cannabismatica/", notes: "Sistema VB ONG v3 con nube; portero digital integrado." }),
+    C("c-cannabismatica", { legalName: "Fundación Cannabismatica Investigación y Desarrollo", tradeName: "Cannabismatica I+D", taxCondition: "Exento", email: "", phone: "", industry: "ONG · cannabis medicinal (Ley 27.350 · REPROCANN)", web: "https://raveholding.github.io/Cannabismatica/", notes: "Sistema VB ONG v3 con nube." }),
     C("c-sebachavez", { legalName: "SebaChavez Car Service", tradeName: "SebaChavez Car Service", taxCondition: "Monotributo", email: "schavezcarservice@gmail.com", phone: "3875971922", industry: "Taller mecánico integral", address: "Jujuy 251, Salta", web: "https://raveholding.github.io/Sebachavezcarervice/", notes: "Órdenes de trabajo, turnos, repuestos, caja. Instagram sebachavez_carservice · Facebook sebachavezcarservice." }),
-    C("c-almacenrave", { legalName: "RAVE Holding", tradeName: "Almacén RAVE", taxCondition: "RI", email: "raveholding@gmail.com", phone: "", industry: "Almacén · bebidas y tabaco", web: "https://raveholding.github.io/AlmacenRAVE/", notes: "Sistema VB 26F: POS, stock, caja, Club RAVE, reparto, canales de atención y portero SeguridadRave." }),
+    C("c-almacenrave", { legalName: "RAVE Holding", tradeName: "Almacén RAVE", taxCondition: "RI", email: "raveholding@gmail.com", phone: "", industry: "Almacén · bebidas y tabaco", web: "https://raveholding.github.io/AlmacenRAVE/", notes: "Sistema VB 26F: POS, stock, caja, Club RAVE, reparto y canales de atención." }),
     C("c-clinicapc", { legalName: "Clínica de la PC", tradeName: "Clínica de la PC", taxCondition: "Monotributo", email: "", phone: "", industry: "Servicio técnico de computadoras", web: "https://raveholding.github.io/Clinicadelapc/", notes: "Sistema de taller (versión de prueba en el negocio, datos en el navegador)." })
   ];
   s.clients[3].propio = true;
@@ -2557,6 +2557,7 @@ function startMonitor() {
       rerenderIf(["dashboard", "monitor", "portal"], true);
       return;
     }
+    quitarRetirados();
     const act = S.resources.filter((r) => r.active && r.status !== "maintenance" && !aplicarVigilancia(r));
     if (S.settings.simulate) {
       for (const r of act.filter((r3) => !r3.paused && !isHttpRes(r3))) heartbeat(r);
@@ -2575,7 +2576,7 @@ function startMonitor() {
 }
 </script>
 <script>
-const ESTADO_URL = "https://raw.githubusercontent.com/raveholding/PortalSVB/monitor-estado/estado.json";
+const ESTADO_URLS = ["https://rdvwrrroerxikfqvpgnh.supabase.co/functions/v1/monitor", "https://raw.githubusercontent.com/raveholding/PortalSVB/monitor-estado/estado.json"];
 const ESTADO = { data: null, t: 0 };
 const claveUrl = (u) => {
   try {
@@ -2588,12 +2589,15 @@ const claveUrl = (u) => {
 async function cargarEstado(force = false) {
   if (!force && Date.now() - ESTADO.t < 4 * 6e4) return;
   ESTADO.t = Date.now();
-  try {
-    const r = await fetch(ESTADO_URL + "?t=" + Math.floor(Date.now() / 24e4), { cache: "no-store" });
-    if (!r.ok) return;
-    const d = await r.json();
-    if (d && d.sistemas) ESTADO.data = d;
-  } catch (e) {
+  for (const u of ESTADO_URLS) {
+    try {
+      const r = await fetch(u + "?t=" + Math.floor(Date.now() / 24e4), { cache: "no-store" });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d && d.sistemas && (!ESTADO.data || d.generado > ESTADO.data.generado)) ESTADO.data = d;
+      if (vigilanciaAlDia()) return;
+    } catch (e) {
+    }
   }
 }
 const vigilanciaAlDia = () => !!ESTADO.data && Date.now() - Date.parse(ESTADO.data.generado) < 90 * 6e4;
@@ -2638,7 +2642,14 @@ const atrasada = (v) => {
 };
 const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
-const SISTEMAS_VB = [{ "nombre": "Web Vincular Business", "url": "https://vincularbusiness.com.ar/", "grupo": "propio" }, { "nombre": "Portal SVB", "url": "https://raveholding.github.io/PortalSVB/", "grupo": "propio" }, { "nombre": "Medicinal Terps", "url": "https://raveholding.github.io/Medicinal-Terps/", "grupo": "cliente", "cliente": "c-medicinalterps", "ver": "Sitio y panel" }, { "nombre": "Cannabismatica I+D", "url": "https://raveholding.github.io/Cannabismatica/", "grupo": "cliente", "cliente": "c-cannabismatica", "ver": "Sitio y panel" }, { "nombre": "Portero Cannabismatica", "url": "https://raveholding.github.io/PorteroCannabismatica/", "grupo": "cliente", "cliente": "c-cannabismatica", "ver": "Portero digital" }, { "nombre": "SebaChavez Car Service", "url": "https://raveholding.github.io/Sebachavezcarervice/", "grupo": "cliente", "cliente": "c-sebachavez", "ver": "Sistema del taller" }, { "nombre": "Almacén RAVE", "url": "https://raveholding.github.io/AlmacenRAVE/", "grupo": "cliente", "cliente": "c-almacenrave", "ver": "Menú digital y sistema" }, { "nombre": "Portero RAVE", "url": "https://raveholding.github.io/SeguridadRave/", "grupo": "cliente", "cliente": "c-almacenrave", "ver": "Seguridad y portero" }, { "nombre": "Clínica de la PC", "url": "https://raveholding.github.io/Clinicadelapc/", "grupo": "cliente", "cliente": "c-clinicapc", "ver": "Sistema del taller" }, { "nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "cliente", "cliente": "c-bacano", "ver": "Sistema en demo" }, { "nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Sistema en demo" }, { "nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "cliente", "cliente": "c-repuestost", "ver": "Tienda y sistema" }, { "nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema" }, { "nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo" }, { "nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "cliente", "cliente": "c-movimientointeligente", "ver": "Sistema de entrenamiento" }, { "nombre": "Demo Centro de Salud", "url": "https://raveholding.github.io/VB-CentrodeSalud/", "grupo": "demo" }, { "nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube" }, { "nombre": "Nube RAVE Holding", "url": "https://rdvwrrroerxikfqvpgnh.supabase.co", "grupo": "propio", "tipo": "nube" }, { "nombre": "Demo Mostrador", "url": "https://raveholding.github.io/VB-Demo-mostrador/", "grupo": "demo" }, { "nombre": "Demo Ropa y accesorios", "url": "https://raveholding.github.io/VB-Demo-Ropa.Accesorios/", "grupo": "demo" }, { "nombre": "Demo Ópticas", "url": "https://raveholding.github.io/VB-Demo.Opticas/", "grupo": "demo" }, { "nombre": "Demo Bazar", "url": "https://raveholding.github.io/VB-Demo-Bazar/", "grupo": "demo" }, { "nombre": "Demo Mayorista", "url": "https://raveholding.github.io/VB-Demo-Mayorista/", "grupo": "demo" }, { "nombre": "Demo Carnicería", "url": "https://raveholding.github.io/SVB-Carniceria.Balanzas/", "grupo": "demo" }, { "nombre": "Demo Distribuidora", "url": "https://raveholding.github.io/VB-Demo-Distribuidora/", "grupo": "demo" }, { "nombre": "Demo Gastronomía", "url": "https://raveholding.github.io/VB-Demo-Gastronomia/", "grupo": "demo" }, { "nombre": "Demo Cafetería", "url": "https://raveholding.github.io/VB-Demo.Cafeteria/", "grupo": "demo" }, { "nombre": "Demo Taller", "url": "https://raveholding.github.io/VB-Demo-Taller/", "grupo": "demo" }, { "nombre": "Demo Servicio técnico", "url": "https://raveholding.github.io/VB-Demo-ServicioTecnico/", "grupo": "demo" }, { "nombre": "Demo ONG", "url": "https://raveholding.github.io/VB-Demo-ONG/", "grupo": "demo" }, { "nombre": "Demo Gimnasio", "url": "https://raveholding.github.io/VB-Demo-Gim.Club/", "grupo": "demo" }, { "nombre": "Demo Estética y barbería", "url": "https://raveholding.github.io/VB-Demo-Salud.Estetica/", "grupo": "demo" }, { "nombre": "Demo Medicina", "url": "https://raveholding.github.io/VB-Demo.Medicina/", "grupo": "demo" }, { "nombre": "Demo Contable", "url": "https://raveholding.github.io/SVB-Demo.Contable/", "grupo": "demo" }, { "nombre": "Demo Club camping", "url": "https://raveholding.github.io/SVB-Demo.Clubcamping/", "grupo": "demo" }, { "nombre": "Demo Estacionamiento", "url": "https://raveholding.github.io/SVB-Demo.Estacionamiento/", "grupo": "demo" }, { "nombre": "Demo Corralón", "url": "https://raveholding.github.io/VB-Demo.Corralon/", "grupo": "demo" }];
+const SISTEMAS_VB = [{ "nombre": "Web Vincular Business", "url": "https://vincularbusiness.com.ar/", "grupo": "propio" }, { "nombre": "Portal SVB", "url": "https://raveholding.github.io/PortalSVB/", "grupo": "propio" }, { "nombre": "Medicinal Terps", "url": "https://raveholding.github.io/Medicinal-Terps/", "grupo": "cliente", "cliente": "c-medicinalterps", "ver": "Sitio y panel" }, { "nombre": "Cannabismatica I+D", "url": "https://raveholding.github.io/Cannabismatica/", "grupo": "cliente", "cliente": "c-cannabismatica", "ver": "Sitio y panel" }, { "nombre": "SebaChavez Car Service", "url": "https://raveholding.github.io/Sebachavezcarervice/", "grupo": "cliente", "cliente": "c-sebachavez", "ver": "Sistema del taller" }, { "nombre": "Almacén RAVE", "url": "https://raveholding.github.io/AlmacenRAVE/", "grupo": "cliente", "cliente": "c-almacenrave", "ver": "Menú digital y sistema" }, { "nombre": "Clínica de la PC", "url": "https://raveholding.github.io/Clinicadelapc/", "grupo": "cliente", "cliente": "c-clinicapc", "ver": "Sistema del taller" }, { "nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "cliente", "cliente": "c-bacano", "ver": "Sistema en demo" }, { "nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Sistema en demo" }, { "nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "cliente", "cliente": "c-repuestost", "ver": "Tienda y sistema" }, { "nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema" }, { "nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo" }, { "nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "cliente", "cliente": "c-movimientointeligente", "ver": "Sistema de entrenamiento" }, { "nombre": "Demo Centro de Salud", "url": "https://raveholding.github.io/VB-CentrodeSalud/", "grupo": "demo" }, { "nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube" }, { "nombre": "Nube RAVE Holding", "url": "https://rdvwrrroerxikfqvpgnh.supabase.co", "grupo": "propio", "tipo": "nube" }, { "nombre": "Demo Mostrador", "url": "https://raveholding.github.io/VB-Demo-mostrador/", "grupo": "demo" }, { "nombre": "Demo Ropa y accesorios", "url": "https://raveholding.github.io/VB-Demo-Ropa.Accesorios/", "grupo": "demo" }, { "nombre": "Demo Ópticas", "url": "https://raveholding.github.io/VB-Demo.Opticas/", "grupo": "demo" }, { "nombre": "Demo Bazar", "url": "https://raveholding.github.io/VB-Demo-Bazar/", "grupo": "demo" }, { "nombre": "Demo Mayorista", "url": "https://raveholding.github.io/VB-Demo-Mayorista/", "grupo": "demo" }, { "nombre": "Demo Carnicería", "url": "https://raveholding.github.io/SVB-Carniceria.Balanzas/", "grupo": "demo" }, { "nombre": "Demo Distribuidora", "url": "https://raveholding.github.io/VB-Demo-Distribuidora/", "grupo": "demo" }, { "nombre": "Demo Gastronomía", "url": "https://raveholding.github.io/VB-Demo-Gastronomia/", "grupo": "demo" }, { "nombre": "Demo Cafetería", "url": "https://raveholding.github.io/VB-Demo.Cafeteria/", "grupo": "demo" }, { "nombre": "Demo Taller", "url": "https://raveholding.github.io/VB-Demo-Taller/", "grupo": "demo" }, { "nombre": "Demo Servicio técnico", "url": "https://raveholding.github.io/VB-Demo-ServicioTecnico/", "grupo": "demo" }, { "nombre": "Demo ONG", "url": "https://raveholding.github.io/VB-Demo-ONG/", "grupo": "demo" }, { "nombre": "Demo Gimnasio", "url": "https://raveholding.github.io/VB-Demo-Gim.Club/", "grupo": "demo" }, { "nombre": "Demo Estética y barbería", "url": "https://raveholding.github.io/VB-Demo-Salud.Estetica/", "grupo": "demo" }, { "nombre": "Demo Medicina", "url": "https://raveholding.github.io/VB-Demo.Medicina/", "grupo": "demo" }, { "nombre": "Demo Contable", "url": "https://raveholding.github.io/SVB-Demo.Contable/", "grupo": "demo" }, { "nombre": "Demo Club camping", "url": "https://raveholding.github.io/SVB-Demo.Clubcamping/", "grupo": "demo" }, { "nombre": "Demo Estacionamiento", "url": "https://raveholding.github.io/SVB-Demo.Estacionamiento/", "grupo": "demo" }, { "nombre": "Demo Corralón", "url": "https://raveholding.github.io/VB-Demo.Corralon/", "grupo": "demo" }];
+const RETIRADOS = /* @__PURE__ */ new Set(["raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
+function quitarRetirados() {
+  for (const r of S.resources.filter((r3) => r3.active && RETIRADOS.has(claveUrl(r3.endpoint)))) {
+    resolveAlerts("hb:" + r.id);
+    db.update("resources", r.id, { active: false });
+  }
+}
 const sistemasFaltantes = () => {
   const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint)));
   return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url)));
