@@ -1805,6 +1805,7 @@ function realState({ ownerName, ownerEmail }) {
   s.resources = SISTEMAS_VB.map((x) => ({ id: "r-" + strHash(claveUrl(x.url)), clientId: x.cliente || null, grupo: x.grupo, name: slugSis(x.nombre), publicName: x.ver || x.nombre, kind: x.tipo === "nube" ? "supabase_project" : "website", endpoint: x.url, region: "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 }));
   s.plans = PLANES_WEB.map((p) => __spreadProps(__spreadValues({}, p), { active: true }));
   s.settings.inicio = at;
+  s.settings.clientesVB = at;
   s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en el portal", body: "", at }));
   return s;
 }
@@ -2501,6 +2502,18 @@ var __spreadValues = (a, b) => {
   return a;
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __objRest = (source, exclude) => {
+  var target = {};
+  for (var prop in source)
+    if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+      target[prop] = source[prop];
+  if (source != null && __getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(source)) {
+      if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+        target[prop] = source[prop];
+    }
+  return target;
+};
 const GRACIA_DIAS = 7;
 const PERIODOS = [[1, "1 mes", 0], [3, "3 meses", 0.05], [6, "6 meses", 0.1], [12, "1 año", 0.2], [24, "2 años", 0.25]];
 const PLANES_WEB = [
@@ -2525,7 +2538,27 @@ function asegurarPersonalizados() {
     if (c && c.tipoSistema === void 0) db.update("clients", id, __spreadValues({ tipoSistema: "personalizado", base: c.base || base }, id === "c-bacano" && c.status === "lead" ? { status: "active" } : {}), { silent: true });
   }
 }
+function sumarClientesVB() {
+  if (S.settings.clientesVB || !S.settings.inicio || !S.clients.some((c) => PERSONALIZADOS[c.id])) return;
+  const u = currentUser();
+  if (!u || !can("crm.write")) return;
+  const n = realState({ ownerName: u.name, ownerEmail: u.email }), vieja = S.resources.find((r) => claveUrl(r.endpoint) === "raveholding.github.io/sistemaintegralsvb");
+  if (vieja) db.update("resources", vieja.id, { endpoint: "https://raveholding.github.io/PortalSVB/", name: "portal-svb", publicName: "Portal de clientes" }, { silent: true });
+  for (const _a of n.clients) {
+    const _b = _a, { notes } = _b, c = __objRest(_b, ["notes"]);
+    if (!S.clients.some((x) => x.id === c.id)) {
+      db.insert("clients", __spreadProps(__spreadValues({}, c), { ownerId: u.id }));
+      if (notes) setNotas(c.id, notes);
+    }
+  }
+  const hay = new Set(S.resources.map((r) => claveUrl(r.endpoint)));
+  for (const r of n.resources) if (r.grupo !== "demo" && !hay.has(claveUrl(r.endpoint))) db.insert("resources", r, { silent: true });
+  S.settings.clientesVB = nowISO();
+  save();
+  setTimeout(startMonitor, 50);
+}
 function asegurarPlanes() {
+  sumarClientesVB();
   asegurarPersonalizados();
   if (!S.plans.length) return;
   const falta = PLANES_WEB.filter((p) => !S.plans.some((x) => x.id === p.id)), viejos = S.plans.filter((p) => p.active && PLANES_VIEJOS.includes(p.code));
@@ -4641,7 +4674,7 @@ function empezarEnBlanco() {
   S.metrics = {};
   S.samples = {};
   S.demo = false;
-  S.settings.inicio = n.settings.inicio;
+  S.settings.inicio = S.settings.clientesVB = n.settings.inicio;
   UI.sale = null;
   UI.monitorRes = null;
   migrarPrivado();
@@ -4937,7 +4970,7 @@ Object.assign(A, {
       const q = new FormData(f).getAll("s");
       const v = L.filter((s) => q.includes(s.url));
       if (!v.length) throw new Error("Elegí al menos uno");
-      for (const s of v) altaSistema({ name: slugSis(s.nombre), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url });
+      for (const s of v) altaSistema(__spreadValues({ name: slugSis(s.nombre), publicName: s.nombre, kind: s.tipo === "nube" ? "supabase_project" : "website", grupo: s.grupo === "cliente" ? "sinasignar" : s.grupo, endpoint: s.url }, s.cliente && S.clients.some((c) => c.id === s.cliente) ? { clientId: s.cliente, grupo: "cliente" } : {}));
       setTimeout(startMonitor, 50);
       return `${v.length} sistemas agregados`;
     } });

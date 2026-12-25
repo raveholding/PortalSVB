@@ -28,8 +28,19 @@ function asegurarPersonalizados() {
   for (const [id, base] of Object.entries(PERSONALIZADOS)) { const c = S.clients.find((x) => x.id === id);
     if (c && c.tipoSistema === undefined) db.update("clients", id, { tipoSistema: "personalizado", base: c.base || base, ...(id === "c-bacano" && c.status === "lead" ? { status: "active" } : {}) }, { silent: true }); }
 }
+/* Una sola vez: suma los clientes y sistemas de Vincular Business que faltan, sin tocar los cargados ni sus planes */
+function sumarClientesVB() {
+  if (S.settings.clientesVB || !S.settings.inicio || !S.clients.some((c) => PERSONALIZADOS[c.id])) return;
+  const u = currentUser(); if (!u || !can("crm.write")) return;
+  const n = realState({ ownerName: u.name, ownerEmail: u.email }), vieja = S.resources.find((r) => claveUrl(r.endpoint) === "raveholding.github.io/sistemaintegralsvb");
+  if (vieja) db.update("resources", vieja.id, { endpoint: "https://raveholding.github.io/PortalSVB/", name: "portal-svb", publicName: "Portal de clientes" }, { silent: true });
+  for (const { notes, ...c } of n.clients) if (!S.clients.some((x) => x.id === c.id)) { db.insert("clients", { ...c, ownerId: u.id }); if (notes) setNotas(c.id, notes); }
+  const hay = new Set(S.resources.map((r) => claveUrl(r.endpoint)));
+  for (const r of n.resources) if (r.grupo !== "demo" && !hay.has(claveUrl(r.endpoint))) db.insert("resources", r, { silent: true });
+  S.settings.clientesVB = nowISO(); save(); setTimeout(startMonitor, 50);
+}
 function asegurarPlanes() {
-  asegurarPersonalizados();
+  sumarClientesVB(); asegurarPersonalizados();
   if (!S.plans.length) return; const falta = PLANES_WEB.filter((p) => !S.plans.some((x) => x.id === p.id)), viejos = S.plans.filter((p) => p.active && PLANES_VIEJOS.includes(p.code));
   const conWeb = S.plans.some((p) => p.id === "vb-base"); for (const p of falta) if (viejos.length || (conWeb && p.code === "FREE")) db.insert("plans", { ...p, active: true }, { silent: true });
   for (const p of viejos) db.update("plans", p.id, { active: false }, { silent: true });

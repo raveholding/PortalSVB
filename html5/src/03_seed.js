@@ -155,7 +155,7 @@ function realState({ ownerName, ownerEmail }) {
     N("c-diparma", "Di Parma", "DIPARMAPizzeria", "Pizzería de masa madre", { status: "lead", notes: "Su sistema publicado todavía es una demo de evaluación." }));
   asegurarPersonalizadosEn(s);
   s.resources = SISTEMAS_VB.map((x) => ({ id: "r-" + strHash(claveUrl(x.url)), clientId: x.cliente || null, grupo: x.grupo, name: slugSis(x.nombre), publicName: x.ver || x.nombre, kind: x.tipo === "nube" ? "supabase_project" : "website", endpoint: x.url, region: "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: at, lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 }));
-  s.plans = PLANES_WEB.map((p) => ({ ...p, active: true })); s.settings.inicio = at;
+  s.plans = PLANES_WEB.map((p) => ({ ...p, active: true })); s.settings.inicio = at; s.settings.clientesVB = at;
   s.interactions = s.clients.map((c) => ({ id: uid(), clientId: c.id, userId: "u1", kind: "note", subject: "Alta en el portal", body: "", at }));
   return s;
 }
