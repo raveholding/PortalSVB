@@ -98,6 +98,8 @@ function clientForm(c = {}) {
     ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}
     ${field("Sitio / sistema (URL)", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
     ${field("Sistema contratado", `<input class="in" name="systemName" placeholder="Ej.: Sistema VB Pro" value="${esc(c.systemName)}">`)}
+    ${field("Tipo de sistema", `<select class="in" name="tipoSistema">${opts([["", "Estándar"], ["personalizado", "Personalizado"]], c.tipoSistema ?? "")}</select>`)}
+    ${field("Dónde están sus datos", `<select class="in" name="base">${opts([["", "Sin cargar"], ...Object.entries(BASES)], c.base ?? "")}</select>`)}
     ${field("Fecha de alta del sistema", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
     ${field("Fecha de entrega", `<input class="in" name="entregaDate" type="date" value="${esc(c.entregaDate)}">`)}
     ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), c.status ?? "lead")}</select>`)}

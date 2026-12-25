@@ -20,7 +20,16 @@ const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por m
    Agrega sólo los que faltan y no cambia precios ya editados. Los abonos viejos dejan de ofrecerse;
    quien ya tiene uno lo conserva, con su precio y su vencimiento, hasta que se le cambie el plan. */
 const PLANES_VIEJOS = ["ESENCIAL", "PRO_IA"];
+/* Sistemas personalizados: son clientes de Vincular Business aunque su base sea propia. «base» = dónde viven sus datos */
+const BASES = { equipo: "En su equipo, sin nube", propia: "Nube propia del cliente", vb: "Nube de Vincular Business", rave: "Nube de Rave Holding" };
+const PERSONALIZADOS = { "c-sebachavez": "propia", "c-bacano": "equipo", "c-movimientointeligente": "equipo", "c-cannabismatica": "rave", "c-medicinalterps": "rave" };
+/* Una sola vez por cliente: si ya tiene el dato cargado, se respeta lo que puso el equipo */
+function asegurarPersonalizados() {
+  for (const [id, base] of Object.entries(PERSONALIZADOS)) { const c = S.clients.find((x) => x.id === id);
+    if (c && c.tipoSistema === undefined) db.update("clients", id, { tipoSistema: "personalizado", base: c.base || base, ...(id === "c-bacano" && c.status === "lead" ? { status: "active" } : {}) }, { silent: true }); }
+}
 function asegurarPlanes() {
+  asegurarPersonalizados();
   if (!S.plans.length) return; const falta = PLANES_WEB.filter((p) => !S.plans.some((x) => x.id === p.id)), viejos = S.plans.filter((p) => p.active && PLANES_VIEJOS.includes(p.code));
   const conWeb = S.plans.some((p) => p.id === "vb-base"); for (const p of falta) if (viejos.length || (conWeb && p.code === "FREE")) db.insert("plans", { ...p, active: true }, { silent: true });
   for (const p of viejos) db.update("plans", p.id, { active: false }, { silent: true });
