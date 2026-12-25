@@ -80,9 +80,9 @@ const telWa = (p) => { const n = String(p || "").replace(/\D/g, "").replace(/^0+
 function textoAviso(c, s) {
   const e = subEstado(s), n = c.tradeName || c.legalName, que = "el plan", f = fmt.date(s?.vence);
   const cierre = " Podés avisar tu pago desde el portal: https://vincularbusiness.com.ar/portal/";
-  if (e.k === "porvencer") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Lo renovamos así seguís sin cortes?${cierre}`;
+  if (e.k === "porvencer") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Coordinamos la renovación? Si te atrasás, tu sistema sigue funcionando igual.${cierre}`;
   if (e.k === "gracia" || e.k === "vencida") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} venció el ${f}. Tu sistema sigue funcionando y tus datos están guardados. ¿Coordinamos el pago para dejarlo al día?${cierre}`;
-  if (e.k === "suspendida") return `Hola! Te escribimos de Vincular Business. El servicio de ${n} está suspendido y tus datos siguen guardados. ¿Coordinamos para reactivarlo?`;
+  if (e.k === "suspendida") return `Hola! Te escribimos de Vincular Business. El plan de ${n} está dado de baja. Tu sistema sigue funcionando igual, con todos tus datos. ¿Coordinamos para reactivarlo?`;
   return `Hola! Te escribimos de Vincular Business por el sistema de ${n}.`;
 }
 const waBtn = (c, s, label = "WhatsApp") => telWa(c.phone) ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), textoAviso(c, s)))}">${icon("wa")}${label}</a>` : "";

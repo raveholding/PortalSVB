@@ -2612,9 +2612,9 @@ const telWa = (p) => {
 function textoAviso(c, s) {
   const e = subEstado(s), n = c.tradeName || c.legalName, que = "el plan", f = fmt.date(s == null ? void 0 : s.vence);
   const cierre = " Podés avisar tu pago desde el portal: https://vincularbusiness.com.ar/portal/";
-  if (e.k === "porvencer") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Lo renovamos así seguís sin cortes?${cierre}`;
+  if (e.k === "porvencer") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Coordinamos la renovación? Si te atrasás, tu sistema sigue funcionando igual.${cierre}`;
   if (e.k === "gracia" || e.k === "vencida") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} venció el ${f}. Tu sistema sigue funcionando y tus datos están guardados. ¿Coordinamos el pago para dejarlo al día?${cierre}`;
-  if (e.k === "suspendida") return `Hola! Te escribimos de Vincular Business. El servicio de ${n} está suspendido y tus datos siguen guardados. ¿Coordinamos para reactivarlo?`;
+  if (e.k === "suspendida") return `Hola! Te escribimos de Vincular Business. El plan de ${n} está dado de baja. Tu sistema sigue funcionando igual, con todos tus datos. ¿Coordinamos para reactivarlo?`;
   return `Hola! Te escribimos de Vincular Business por el sistema de ${n}.`;
 }
 const waBtn = (c, s, label = "WhatsApp") => telWa(c.phone) ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), textoAviso(c, s)))}">${icon("wa")}${label}</a>` : "";
@@ -5044,7 +5044,7 @@ const estadoServicio = (d) => {
 const bloqueVence = (d) => {
   const { s, p, e } = d, pi = pagoInformado(d.cid);
   if (!s) return "";
-  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
+  const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando. Escribinos para ponerlo al día`, suspendida: "Tu sistema sigue funcionando igual. Escribinos para reactivarlo", sinfecha: "" }[e.k];
   if (e.k === "free") return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p.name)}</b>${mapPill(SUB_EST, "free")}</div><p class="muted" style="margin:6px 0 14px">No pagás nada y no vence. Cuando quieras más, pasás al sistema completo sin perder tus productos ni tus ventas.</p><div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${PDV_FREE}">Abrir el punto de venta</a>${btn("Ver los planes", "ptab", { tone: "primary", data: { id: "plan" } })}</div></div>`);
   return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${fmt.money(subPrice(s))} por mes${txt ? ". " + txt + "." : "."}</p>
     ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${(p == null ? void 0 : p.name) || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}Pedir datos de pago</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
