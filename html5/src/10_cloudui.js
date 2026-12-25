@@ -60,7 +60,7 @@ function viewCloudGate() {
   if (route() === "crear" && !GATE.visto) { GATE.visto = true; GATE.mode = "signup"; }
   const m = GATE.mode;
   return `<div class="gate"><div class="gate-card">
-    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
+    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes. Ingresá con tu cuenta.")}
     ${m !== "reset" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
     <form id="gate-form" autocomplete="on">
       <input class="in" name="email" type="email" placeholder="tu@email.com" autocomplete="username" required value="${esc(GATE.email)}">
@@ -69,7 +69,7 @@ function viewCloudGate() {
     </form>
     <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primera vez: crear mi cuenta</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
     <div class="gate-foot"><span class="install-slot" data-big="1">${installBtn(true)}</span><a class="gbtn" href="#/contacto" style="text-decoration:none">${icon("chat")} ¿Necesitás ayuda? Escribinos</a></div>
-    ${DEV_LINE()}</div></div>`;
+    <p class="center" style="margin-top:14px"><a class="small" href="${VB_SITIO}">← Volver a vincularbusiness.com.ar</a></p>${DEV_LINE()}</div></div>`;
 }
 async function gateSubmit(f) {
   const d = formData(f); GATE.email = d.email || ""; GATE.busy = true; render();

@@ -353,7 +353,7 @@ const CloudFiles = {
 
 /* ───── autenticación ───── */
 function authMsg(e) {
-  const m = { "auth/invalid-credential": "Email o contraseña incorrectos", "auth/wrong-password": "Contraseña incorrecta", "auth/user-not-found": "No existe una cuenta con ese email", "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos o restablecé la contraseña", "auth/email-already-in-use": "Ese email ya tiene cuenta: ingresá o restablecé la contraseña", "auth/weak-password": "La contraseña debe tener al menos 6 caracteres", "auth/invalid-email": "Email inválido", "auth/popup-closed-by-user": "Se cerró la ventana de Google antes de terminar", "auth/network-request-failed": "Sin conexión a internet", "auth/unauthorized-domain": "Este dominio no está autorizado en Firebase" };
+  const m = { "auth/invalid-credential": "Email o contraseña incorrectos", "auth/wrong-password": "Contraseña incorrecta", "auth/user-not-found": "No existe una cuenta con ese email", "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos o restablecé la contraseña", "auth/email-already-in-use": "Ese email ya tiene cuenta: ingresá o restablecé la contraseña", "auth/weak-password": "La contraseña debe tener al menos 6 caracteres", "auth/invalid-email": "Email inválido", "auth/popup-closed-by-user": "Se cerró la ventana de Google antes de terminar", "auth/network-request-failed": "Sin conexión a internet", "auth/unauthorized-domain": "El ingreso con Google todavía no está habilitado en esta dirección. Ingresá con tu email y contraseña, o creá tu cuenta con «Primera vez»." };
   return m[e?.code] || e?.message || String(e);
 }
 const CloudAuth = {

@@ -4,8 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0A0B0D">
-<meta name="description" content="Sistema Integral SVB · Vincular Business: infraestructura, contratos, CRM, caja, RRHH, CMS y portal de clientes.">
-<title>Vincular Business · Portal, soporte y gestión</title>
+<meta name="description" content="Portal de clientes de Vincular Business: mirá el estado de tu sistema, tus pagos y recibos, y pedí soporte.">
+<title>Portal de clientes · Vincular Business</title>
+<script>
+if (/\/portal$/.test(location.pathname)) try {
+  history.replaceState(history.state, "", location.pathname + "/" + location.search + location.hash);
+} catch (e) {
+}
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vincular">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="canonical" href="https://vincularbusiness.com.ar/portal">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0b0c'/%3E%3Cg transform='translate%289%2C16%29 scale%28.36%29'%3E%3Cpath d='M8 20 L38 80 L68 20' fill='none' stroke='%23fff' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cg fill='none' stroke='%23FF7A1A' stroke-width='9' stroke-linecap='round'%3E%3Cpath d='M82 18a22 22 0 0 1 0 26'/%3E%3Cpath d='M97 7a40 40 0 0 1 0 48'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
@@ -1499,7 +1514,7 @@ const CloudFiles = {
   }
 };
 function authMsg(e) {
-  const m = { "auth/invalid-credential": "Email o contraseña incorrectos", "auth/wrong-password": "Contraseña incorrecta", "auth/user-not-found": "No existe una cuenta con ese email", "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos o restablecé la contraseña", "auth/email-already-in-use": "Ese email ya tiene cuenta: ingresá o restablecé la contraseña", "auth/weak-password": "La contraseña debe tener al menos 6 caracteres", "auth/invalid-email": "Email inválido", "auth/popup-closed-by-user": "Se cerró la ventana de Google antes de terminar", "auth/network-request-failed": "Sin conexión a internet", "auth/unauthorized-domain": "Este dominio no está autorizado en Firebase" };
+  const m = { "auth/invalid-credential": "Email o contraseña incorrectos", "auth/wrong-password": "Contraseña incorrecta", "auth/user-not-found": "No existe una cuenta con ese email", "auth/too-many-requests": "Demasiados intentos. Esperá unos minutos o restablecé la contraseña", "auth/email-already-in-use": "Ese email ya tiene cuenta: ingresá o restablecé la contraseña", "auth/weak-password": "La contraseña debe tener al menos 6 caracteres", "auth/invalid-email": "Email inválido", "auth/popup-closed-by-user": "Se cerró la ventana de Google antes de terminar", "auth/network-request-failed": "Sin conexión a internet", "auth/unauthorized-domain": "El ingreso con Google todavía no está habilitado en esta dirección. Ingresá con tu email y contraseña, o creá tu cuenta con «Primera vez»." };
   return m[e == null ? void 0 : e.code] || (e == null ? void 0 : e.message) || String(e);
 }
 const CloudAuth = {
@@ -1700,7 +1715,7 @@ function seedState() {
         status: "published",
         version: 1,
         publishedAt: ago(60 * 24 * 12),
-        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Probalo gratis: turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true }
+        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true }
       },
       {
         id: "pg3",
@@ -1762,7 +1777,7 @@ function realState({ ownerName, ownerEmail }) {
   const s = blankState({ company: "Vincular Business", cuit: "", ownerName, ownerEmail });
   s.settings.heartbeatSec = 60;
   s.settings.simulate = false;
-  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://raveholding.github.io/PortalSVB/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
+  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://vincularbusiness.com.ar/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
   s.sites = [{ id: "site1", name: "Sitio corporativo", domain: "raveholding.github.io", provider: "GitHub Pages" }];
   const at = nowISO();
   const C = (id, o) => __spreadValues({ id, taxId: "", city: "Salta", status: "active", ownerId: "u1", createdAt: at }, o);
@@ -5122,7 +5137,7 @@ function viewCloudGate() {
   }
   const m = GATE.mode;
   return `<div class="gate"><div class="gate-card">
-    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes, soporte y gestión. Ingresá con tu cuenta.")}
+    ${head(m === "signup" ? "Creá tu cuenta" : m === "reset" ? "Restablecer contraseña" : "Vincular Business", m === "signup" ? "Usá el mismo email que le diste a Vincular Business." : m === "reset" ? "Te enviamos un enlace a tu email para elegir una nueva contraseña." : "Portal de clientes. Ingresá con tu cuenta.")}
     ${m !== "reset" ? `<div style="margin-top:20px"><button class="gbtn" data-act="g-login" ${GATE.busy ? "disabled" : ""}>${G_ICON} Continuar con Google</button></div><div class="or">o con tu email</div>` : '<div style="height:18px"></div>'}
     <form id="gate-form" autocomplete="on">
       <input class="in" name="email" type="email" placeholder="tu@email.com" autocomplete="username" required value="${esc(GATE.email)}">
@@ -5131,7 +5146,7 @@ function viewCloudGate() {
     </form>
     <div class="links">${m === "login" ? `<a data-act="gate-mode" data-id="reset">Olvidé mi contraseña</a><a data-act="gate-mode" data-id="signup">Primera vez: crear mi cuenta</a>` : `<a data-act="gate-mode" data-id="login">← Volver a ingresar</a>`}</div>
     <div class="gate-foot"><span class="install-slot" data-big="1">${installBtn(true)}</span><a class="gbtn" href="#/contacto" style="text-decoration:none">${icon("chat")} ¿Necesitás ayuda? Escribinos</a></div>
-    ${DEV_LINE()}</div></div>`;
+    <p class="center" style="margin-top:14px"><a class="small" href="${VB_SITIO}">← Volver a vincularbusiness.com.ar</a></p>${DEV_LINE()}</div></div>`;
 }
 async function gateSubmit(f) {
   const d = formData(f);
@@ -5865,7 +5880,8 @@ function printContrato(id) {
     <ol>
       <li><b>Objeto.</b> El Proveedor brinda al Cliente el uso del sistema de gestión Vincular Business${res.length ? " y los servicios: " + res.map((r) => esc(r.publicName || r.name)).join(", ") : ""}, con su implementación, actualizaciones, respaldo de datos en la nube y soporte.</li>
       <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L("")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
-      <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. No hay cobros ni renovaciones automáticas. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
+      <li><b>Activación.</b> El servicio se activa al contratar el plan. No hay cobros ni renovaciones automáticas.</li>
+      <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
       <li><b>Falta de pago.</b> Si un período no se paga, el Proveedor avisa al Cliente por el sistema y por WhatsApp para regularizarlo.</li>
       <li><b>Soporte.</b> Por WhatsApp ${esc(DEV.wa)}, por el portal del cliente y la página de soporte, en días y horarios hábiles.</li>
       <li><b>Datos.</b> Los datos que el Cliente carga son de su propiedad. El Proveedor los trata solo para prestar el servicio, con acceso por usuario y permisos, conforme a la Ley 25.326. Si el Cliente no continúa, el Proveedor le entrega sus datos en un formato estándar.</li>

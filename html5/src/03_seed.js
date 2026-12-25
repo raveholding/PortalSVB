@@ -79,7 +79,7 @@ function seedState() {
       { id: "pg1", siteId: "site1", slug: "", title: "Inicio", kind: "page", status: "published", version: 1, publishedAt: ago(60 * 24 * 6),
         blocks: { heroTitle: "Software a medida para tu comercio", heroText: "Gestión, digitalización y fidelización para comercios y servicios de Argentina.", features: ["Sistemas a medida", "Facturación electrónica ARCA", "Automatizaciones con IA"], cta: "Pedí una demo", leadForm: true } },
       { id: "pg2", siteId: "site1", slug: "demo-gratis", title: "Landing · Demo gratis", kind: "landing", status: "published", version: 1, publishedAt: ago(60 * 24 * 12),
-        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Probalo gratis: turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true } },
+        blocks: { heroTitle: "Tu sistema funcionando en 7 días", heroText: "Turnos, ventas, clientes y reportes en un solo lugar.", features: ["Sin instalación", "Soporte local en Salta", "Pagás sólo si te sirve"], cta: "Quiero mi demo", leadForm: true } },
       { id: "pg3", siteId: "site1", slug: "gimnasios", title: "Landing · Gimnasios", kind: "landing", status: "draft", version: 0, publishedAt: null,
         blocks: { heroTitle: "Gestioná tu gimnasio sin planillas", heroText: "Socios, cuotas, rutinas y asistencia desde el celular.", features: ["Control de cuotas", "Rutinas por alumno", "Recordatorios por WhatsApp"], cta: "Solicitar demo", leadForm: true } },
     ],
@@ -131,7 +131,7 @@ function blankState({ company, cuit, ownerName, ownerEmail }) {
 function realState({ ownerName, ownerEmail }) {
   const s = blankState({ company: "Vincular Business", cuit: "", ownerName, ownerEmail });
   s.settings.heartbeatSec = 60; s.settings.simulate = false;
-  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://raveholding.github.io/PortalSVB/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
+  s.settings.channels = { whatsapp: "5493874484132", email: "vincularbusiness@gmail.com", instagram: "", facebook: "", telegram: "", web: "https://vincularbusiness.com.ar/", hours: "Lunes a viernes de 9 a 18 h · Sábados de 9 a 13 h", welcome: "¡Hola! Somos Vincular Business. Contanos en qué te ayudamos y te respondemos por acá." };
   s.sites = [{ id: "site1", name: "Sitio corporativo", domain: "raveholding.github.io", provider: "GitHub Pages" }];
   const at = nowISO();
   const C = (id, o) => ({ id, taxId: "", city: "Salta", status: "active", ownerId: "u1", createdAt: at, ...o });
