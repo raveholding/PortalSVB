@@ -147,8 +147,8 @@ function realState({ ownerName, ownerEmail }) {
   /* Datos tomados del repositorio de cada sistema. Lo que no figura ahí queda vacío para completar. */
   const GH = "https://raveholding.github.io/", N = (id, tradeName, repo, industry, o = {}) => C(id, { legalName: tradeName, tradeName, taxCondition: "", email: "", phone: "", industry, web: GH + repo + "/", ...o });
   s.clients.push(
-    N("c-repuestost", "Repuestos T", "RepuestosT", "Distribuidora de repuestos de motos", { city: "Tucumán" }),
-    N("c-membranassalta", "Membranas Salta", "MembranasSalta", "Distribuidora de membranas e impermeabilización"),
+    N("c-repuestost", "Repuestos T", "RepuestosT", "Distribuidora de repuestos de motos", { city: "Tucumán", status: "lead", notes: "Está probando la demo: todavía no confirmó la compra." }),
+    N("c-membranassalta", "Membranas Salta", "MembranasSalta", "Distribuidora de membranas e impermeabilización", { status: "lead", notes: "Está probando la demo: todavía no confirmó la compra." }),
     N("c-movimientointeligente", "Movimiento Inteligente", "MovimientoInteligenteNC", "Entrenamiento personalizado", { notes: "Responsable: Nahuel Cornu. Datos en su equipo, sin nube." }),
     N("c-hashishi", "Hashishi Grow Labs", "Hashishi.Grow", "Cultivo y trazabilidad", { city: "" }),
     N("c-bacano", "Bacano", "Bacano", "Show room y barbería"),
