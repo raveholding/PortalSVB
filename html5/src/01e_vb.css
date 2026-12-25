@@ -145,3 +145,10 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 .side .inst{display:none}
 @media (max-width:860px){.toasts{top:70px;bottom:auto;width:calc(100vw - 28px)}.toast{max-width:100%}.top .install-slot{display:none}.side .inst{display:flex}}
 @media (max-width:600px){table.vbc-a td .vbt-nm{display:flex!important}table.vbc-a td:not(.vbc-main) .vbt-av{display:none}table.vbc-a td:not(.vbc-main) .vbt-nm{display:inline!important}table.vbc-a td:not(.vbc-main) .vbt-nm>div{display:inline}}
+
+/* ── planes, como en la web ── */
+.planes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:11px;margin-top:14px}.pl{display:flex;flex-direction:column;padding:18px;overflow:visible}.pl h3{font-family:Georgia,"Times New Roman",serif;font-size:20px}
+.pl .lema{color:var(--fg-subtle);font-size:13px}.pl .pr{font-size:25px;font-weight:800;margin-top:10px;line-height:1.2}.pl .pr small{display:inline-block;font-size:12.5px;font-weight:500;color:var(--fg-subtle)}.pl .cada{font-size:12.5px;color:var(--fg-muted);min-height:38px;margin-top:2px}
+.pl ul{list-style:none;margin:8px 0 14px;display:grid;gap:7px}.pl li{position:relative;padding-left:21px;font-size:13px;color:var(--fg-muted);line-height:1.4}.pl li::before{content:"✓";position:absolute;left:0;color:var(--ok);font-weight:800}.pl .pie{margin-top:auto}.pl .pie .btn{width:100%}
+.pl.actual{border:2px solid #FF841A;padding:17px}.pl.free{border-top:4px solid var(--ok)}.pl.free.actual{border-top-color:var(--ok)}.pl.free h3{color:var(--ok);font-family:var(--font);font-weight:800;letter-spacing:.06em}
+.per small{opacity:.8;font-weight:700}@media (max-width:860px){.pl .cada{min-height:0}}

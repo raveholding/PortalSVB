@@ -142,7 +142,7 @@ function printClientFicha(id) {
     <h2>Contacto</h2>
     <div class="grilla">${vbCampo("Email", c.email)}${vbCampo("Teléfono / WhatsApp", c.phone)}${vbCampo("Sitio o sistema", c.web)}${vbCampo("Responsable en Vincular Business", userName(c.ownerId))}</div>
     <h2>Servicio contratado</h2>
-    <div class="grilla">${vbCampo("Plan", p ? p.name : "")}${vbCampo("Precio mensual", s ? fmt.money(subPrice(s)) : "")}${vbCampo("Desde", s ? fmt.date(s.startedAt) : "")}${vbCampo("Alta como cliente", fmt.date(c.createdAt))}</div>
+    <div class="grilla">${vbCampo("Plan", p ? p.name : "")}${vbCampo("Precio mensual", s ? (esFree(s) ? "Gratis" : fmt.money(subPrice(s))) : "")}${vbCampo("Desde", s ? fmt.date(s.startedAt) : "")}${vbCampo("Alta como cliente", fmt.date(c.createdAt))}</div>
     <h2>Sistemas y servicios</h2>
     <table><thead><tr><th>Servicio</th><th>Tipo</th><th>Dirección</th><th>Estado</th></tr></thead><tbody>
       ${res.length ? res.map((r) => `<tr><td><b>${esc(r.publicName || r.name)}</b></td><td>${esc(r.kind)}</td><td>${esc(r.endpoint || "")}</td><td>${r.status === "operational" ? "En línea" : esc(r.status || "")}</td></tr>`).join("") : `<tr><td colspan="4" class="mut">Sin sistemas cargados</td></tr>`}</tbody></table>
@@ -165,7 +165,7 @@ function printContrato(id) {
     <ol>
       <li><b>Objeto.</b> El Proveedor brinda al Cliente el uso del sistema de gestión Vincular Business${res.length ? " y los servicios: " + res.map((r) => esc(r.publicName || r.name)).join(", ") : ""}, con su implementación, actualizaciones, respaldo de datos en la nube y soporte.</li>
       <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L("")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
-      <li><b>Prueba sin cargo.</b> El primer mes es sin cargo. Al terminar, el Cliente decide si activa el plan. No hay cobros ni renovaciones automáticas.</li>
+      <li><b>Prueba sin cargo.</b> Los primeros 14 días son sin cargo. Al terminar, el Cliente decide si activa el plan. No hay cobros ni renovaciones automáticas.</li>
       <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
       <li><b>Falta de pago.</b> Si un período no se paga, el Proveedor avisa al Cliente por el sistema y por WhatsApp para regularizarlo.</li>
       <li><b>Soporte.</b> Por WhatsApp ${esc(DEV.wa)}, por el portal del cliente y la página de soporte, en días y horarios hábiles.</li>

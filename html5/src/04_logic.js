@@ -298,7 +298,7 @@ function requestUpgrade(planId, comment) {
   if (u.role !== "client_admin") throw new Error("Sólo el administrador de tu empresa puede solicitar cambios de plan");
   const p = db.get("plans", planId);
   if (S.tickets.some((t) => t.clientId === u.clientId && t.category === "upgrade" && !["resolved", "closed"].includes(t.status))) throw new Error("Ya hay una solicitud de cambio de plan en curso");
-  const t = createTicket({ clientId: u.clientId, subject: `Solicitud de upgrade a ${p.name}`, description: comment || "Solicitud generada desde el portal", category: "upgrade", priority: "high" });
+  const t = createTicket({ clientId: u.clientId, subject: `Quiere pasar al plan ${p.name}`, description: comment || "Solicitud generada desde el portal", category: "upgrade", priority: "high" });
   addInteraction(u.clientId, "ticket", `Solicitud de upgrade: ${p.name}`, comment || "");
   return t;
 }

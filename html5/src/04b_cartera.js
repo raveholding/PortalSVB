@@ -4,12 +4,29 @@
    días de gracia y suspensión manual). Avisa, nunca corta el sistema del cliente. */
 const GRACIA_DIAS = 7;
 const PERIODOS = [[1, "1 mes", 0], [3, "3 meses", .05], [6, "6 meses", .1], [12, "1 año", .2], [24, "2 años", .25]];
+/* Los planes de vincularbusiness.com.ar: FREE es el punto de venta gratis de /gratis; el resto, los abonos con sus módulos */
 const PLANES_WEB = [
-  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, features: ["Ventas, caja y stock", "Factura electrónica ARCA", "Clientes, fiado y cuenta corriente", "Usuarios, permisos y reportes"] },
-  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, features: ["Todo lo del plan Base", "1 módulo extra a elección"] },
-  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119000, ai: false, features: ["Todo lo del plan Base", "3 módulos extra a elección"] },
-  { id: "vb-total", code: "TOTAL", name: "Total", tier: 4, price: 175000, ai: true, features: ["Todos los módulos", "Asistente de voz e IA", "Prioridad en soporte"] },
+  { id: "vb-free", code: "FREE", name: "FREE", tier: 0, price: 0, ai: false, lema: "Para empezar hoy", features: ["Punto de venta en el navegador, con 1 caja", "Sin límite de productos ni ventas", "Stock, caja con arqueo y reportes", "Ticket de 58 u 80 mm (no es factura)", "Respaldo gratis en la nube, si lo activás"] },
+  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, lema: "Ordená tu negocio", features: ["Punto de venta, lector y balanza", "Caja, stock, compras y proveedores", "Clientes, fiado y factura ARCA", "Funciona sin internet y sin luz", "Usuarios con permisos y auditoría"] },
+  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, lema: "Sumá un canal", features: ["Todo Base", "1 módulo a elección", "Club y cupones, equipo, logística, tienda online o paquete de tu rubro"] },
+  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119000, ai: false, lema: "Manejalo con datos", features: ["Todo Base", "3 módulos a elección", "Launch Pad y centro inteligente", "Finanzas: resultados, flujo y gastos", "Cartelera TV y estudio de diseño", "Sistema personalizado de tu rubro"] },
+  { id: "vb-total", code: "TOTAL", name: "Total", tier: 4, price: 175000, ai: true, lema: "Todo el sistema", features: ["Todo Pro", "Todos los módulos", "Asistente con IA por voz y escrito", "Lee facturas de proveedores con IA", "Contabilidad completa y bots", "Prioridad en soporte"] },
 ];
+const PDV_FREE = "https://vincularbusiness.com.ar/gratis/usar";
+/* FREE no se cobra ni vence */
+const esFree = (s) => !!s && planOf(s)?.code === "FREE";
+const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por mes`;
+/* Suma el FREE a los portales que ya tenían sus planes cargados. No toca los demás ni sus precios. */
+function asegurarFree() { if (S.plans.length && !S.plans.some((p) => p.code === "FREE")) db.insert("plans", { ...PLANES_WEB[0], active: true }, { silent: true }); }
+/* Tarjetas de planes con el período de pago, como en la web. pie(plan) = botón o aviso de cada una */
+function planesHtml({ actual = null, pie }) {
+  const n = UI.periodo ?? 1, [, , d] = PERIODOS.find((x) => x[0] === n), L = S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier);
+  return `<div class="tabs per" role="group" aria-label="Período de pago">${PERIODOS.map(([m, l, q]) => `<button type="button" data-act="plan-periodo" data-id="${m}" class="${m === n ? "on" : ""}" aria-pressed="${m === n}">${m === 1 ? "Mensual" : l}${q ? ` <small>−${q * 100} %</small>` : ""}</button>`).join("")}</div>
+  <div class="planes">${L.map((p) => { const g = !p.price, mes = Math.round(p.price * (1 - d)), tot = Math.round(p.price * n * (1 - d));
+    return `<section class="card pl ${p.id === actual ? "actual" : ""} ${p.code === "FREE" ? "free" : ""}"><div class="row between"><h3>${esc(p.name)}</h3>${p.id === actual ? pill("brand", "Tu plan") : ""}</div>${p.lema ? `<p class="lema">${esc(p.lema)}</p>` : ""}
+      <div class="pr num">${g ? "$ 0" : fmt.money(mes)}<small>${g ? " para siempre" : " por mes"}</small></div><p class="cada">${g ? "Sin tarjeta y sin vencimiento" : n === 1 ? "Pagás mes a mes" : `Pagás ${fmt.money(tot)} cada ${PERIODOS.find((x) => x[0] === n)[1].replace(/^1 /, "")}. Ahorrás ${fmt.money(p.price * n - tot)}`}</p>
+      <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="pie">${pie(p)}</div></section>`; }).join("")}</div>`;
+}
 const diasHasta = (d) => d ? Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(todayISO() + "T00:00:00Z")) / 864e5) : null;
 function sumarMeses(d, n) {
   const [y, m, dd] = d.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1 + n, 1));
@@ -18,12 +35,13 @@ function sumarMeses(d, n) {
 }
 const SUB_EST = {
   aldia: ["ok", "Al día"], prueba: ["info", "En prueba"], porvencer: ["warn", "Por vencer"], gracia: ["warn", "En gracia"], vencida: ["crit", "Vencido"],
-  suspendida: ["crit", "Suspendido"], sinfecha: ["", "Sin vencimiento cargado"], sinplan: ["", "Sin plan"],
+  suspendida: ["crit", "Suspendido"], free: ["ok", "Gratis"], sinfecha: ["", "Sin vencimiento cargado"], sinplan: ["", "Sin plan"],
 };
 function subEstado(s) {
   if (!s) return { k: "sinplan", dias: null };
   const dias = diasHasta(s.vence);
   if (s.status === "suspended") return { k: "suspendida", dias };
+  if (esFree(s)) return { k: "free", dias: null };
   if (!s.vence) return { k: "sinfecha", dias: null };
   return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : s.trial ? "prueba" : "aldia", dias };
 }
@@ -60,7 +78,7 @@ function salud(cid) {
 }
 
 function avisarVencimientos() {
-  for (const s of S.subscriptions.filter((s) => s.status === "active" && s.vence)) {
+  for (const s of S.subscriptions.filter((s) => s.status === "active" && s.vence && !esFree(s))) {
     const d = diasHasta(s.vence); const et = d < 0 ? "v" : [1, 3, 10].find((x) => d <= x); if (et == null) continue;
     notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(subPrice(s)), severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros", dedupe: `ven:${s.id}:${s.vence}:${et}` });
   }
@@ -70,6 +88,7 @@ function avisarVencimientos() {
 function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
   need("billing.manage");
   const s = db.get("subscriptions", subId); amount = r2(amount);
+  if (esFree(s)) throw new Error("El plan FREE no se cobra. Primero pasalo a otro plan");
   if (!/^\d{4}-\d\d-\d\d$/.test(vence || "")) throw new Error("Elegí el nuevo vencimiento");
   if (s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
   if (!(amount >= 0)) throw new Error("Importe inválido");

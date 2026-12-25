@@ -30,7 +30,7 @@ const A = {
   menu: () => $("#side")?.classList.toggle("open"),
   "menu-fijar": () => { MENU.poner("plegado", !menuPlegado()); document.activeElement?.blur?.(); render(); },
   "menu-grupo": (el) => { const c = MENU.leer("cerrados", []), g = el.dataset.id, ab = el.getAttribute("aria-expanded") === "true"; MENU.poner("cerrados", ab ? c.concat(g) : c.filter((x) => x !== g)); el.setAttribute("aria-expanded", String(!ab)); el.nextElementSibling.hidden = ab; },
-  cobrar: () => { const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c))); if (!L.length) { toast("Primero cargale un plan a un cliente", "warn"); location.hash = "#/cobros"; return; }
+  cobrar: () => { const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && !esFree(x.s) && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c))); if (!L.length) { toast("Primero cargale un plan pago a un cliente", "warn"); location.hash = "#/cobros"; return; }
     openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(subPrice(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => { const id = formData(f).sub; setTimeout(() => A["sub-pago"]({ dataset: { id } }), 30); } }); },
   "doc-wa": (el) => { const u = waRecibo(el.dataset.id); if (u) window.open(u, "_blank", "noopener"); },
   notif: () => { UI.notifOpen = !UI.notifOpen; render(); },
@@ -77,10 +77,10 @@ const A = {
   "ci-add": (el) => { try { addInteraction(el.dataset.id, val("ci-kind"), val("ci-subject").trim(), val("ci-body").trim()); toast("Contacto registrado"); closeModal(); render(); } catch (e) { toast(e.message, "err"); } },
   "cm-cancel": async (el) => { if (!(await ask("¿Dar de baja la suscripción?", { ok: "Dar de baja", danger: true }))) return; try { const s = db.get("subscriptions", el.dataset.id); cancelSubscription(s.id); toast("Suscripción cancelada"); render(); } catch (e) { toast(e.message, "err"); } },
   upgrade: async (el) => { const s = db.get("subscriptions", el.dataset.id), p = db.get("plans", el.dataset.plan); if (!(await ask(`Upgrade de ${clientName(s.clientId)} a ${p.name} (${fmt.money(p.price)}/mes).\nDiferencia prorrateada este mes: ${fmt.money(Number(el.dataset.prev), true)}`, { ok: "Aplicar upgrade", title: "Upgrade de plan" }))) return; run(() => changePlan(s.id, p.id), (c) => `Upgrade aplicado · prorrateo ${fmt.money(c.prorated, true)}`); },
-  plans: () => openModal("Planes de abono", `<div class="notice row between wrap"><span>La web ofrece Base, Crecer, Pro y Total.</span>${btn("Usar los planes de la web", "plans-web", { sm: true })}</div>` + S.plans.filter((p) => p.active).map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
-      ${field("Nombre", `<input class="in" name="name:${p.id}" value="${esc(p.name)}">`)}${field("Precio mensual", `<input class="in num" type="number" min="0" name="price:${p.id}" value="${p.price}">`)}
+  plans: () => openModal("Planes de abono", `<div class="notice row between wrap"><span>La web ofrece FREE, Base, Crecer, Pro y Total.</span>${btn("Usar los planes de la web", "plans-web", { sm: true })}</div>` + S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier).map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
+      ${field("Nombre", `<input class="in" name="name:${p.id}" value="${esc(p.name)}">`)}${field("Precio mensual", `<input class="in num" type="number" min="0" name="price:${p.id}" value="${p.price}" ${p.code === "FREE" ? "readonly" : ""}>`)}
       ${field("Beneficios (uno por línea)", `<textarea class="in" rows="3" name="feat:${p.id}">${esc(p.features.join("\n"))}</textarea>`, "", "full")}</div></div>`).join("") + `<p class="xs subtle">El cambio de precio de lista no altera precios pactados (override) ya existentes.</p>`, {
-    submit: (f) => { need("billing.manage"); const d = formData(f); S.plans.filter((p) => "price:" + p.id in d).forEach((p) => { const price = Number(d["price:" + p.id]); if (!(price >= 0)) throw new Error("Precio inválido"); db.update("plans", p.id, { name: d["name:" + p.id], price, features: d["feat:" + p.id].split("\n").map((x) => x.trim()).filter(Boolean) }); }); return "Planes actualizados"; } }),
+    submit: (f) => { need("billing.manage"); const d = formData(f); S.plans.filter((p) => "price:" + p.id in d).forEach((p) => { const price = Number(d["price:" + p.id]); if (!(price >= 0)) throw new Error("Precio inválido"); if (p.code === "FREE" && price) throw new Error("El plan FREE siempre es gratis"); db.update("plans", p.id, { name: d["name:" + p.id], price, features: d["feat:" + p.id].split("\n").map((x) => x.trim()).filter(Boolean) }); }); return "Planes actualizados"; } }),
 
   /* caja */
   "cash-open": () => run(() => openSession(val("op-reg"), Number(val("op-amount"))), "Caja abierta"),
@@ -123,7 +123,7 @@ const A = {
   "tk-new": (el) => openModal("Nuevo ticket", newTicketForm(el?.dataset?.cid || null), { submit: (f) => { const t = createTicket(formData(f)); return `Ticket ${tkNo(t)} creado`; } }),
   "tk-update": (el) => { try { need("tickets.manage"); const t = db.get("tickets", el.dataset.id); const st = val("tk-status"), as = val("tk-assign") || null; db.update("tickets", t.id, { status: st, assignedTo: as, ...(st === "resolved" && t.status !== "resolved" ? { resolvedAt: nowISO() } : {}) }); toast("Ticket actualizado"); ticketModal(t.id); render(); } catch (e) { toast(e.message, "err"); } },
   "tk-reply": (el) => { try { addTicketMessage(el.dataset.id, val("tk-msg"), $("#tk-internal")?.checked); ticketModal(el.dataset.id); render(); } catch (e) { toast(e.message, "err"); } },
-  "portal-upgrade": async (el) => { const c = await ask("¿Algún comentario para tu ejecutivo? (opcional)", { input: true, title: "Solicitar cambio de plan", ok: "Enviar solicitud" }); if (c == null) return; run(() => requestUpgrade(el.dataset.id, c), "Solicitud enviada. Te contactamos en breve."); },
+  "portal-upgrade": async (el) => { const c = await ask("¿Algún comentario para tu ejecutivo? (opcional)", { input: true, title: "Solicitar cambio de plan", ok: "Enviar solicitud" }); if (c == null) return; run(() => requestUpgrade(el.dataset.id, `Período de pago: ${PERIODOS.find((x) => x[0] === (UI.periodo ?? 1))[1]}.${c ? " " + c : ""}`), "Solicitud enviada. Te contactamos en breve."); },
 
   /* auditoría */
   "audit-verify": () => { const v = verifyAudit(); toast(v.ok ? `Cadena íntegra: ${v.count} eventos` : `Cadena rota en #${v.id}: ${v.reason}`, v.ok ? "ok" : "err"); render(); },
@@ -221,7 +221,7 @@ try {
     cloudBoot();
     setInterval(() => { if (Cloud.ready && Cloud.leader) { try { processExpirations(); } catch (e) { console.error(e); } } }, 60 * 60 * 1000);
   } else {
-    loadState();
+    loadState(); asegurarFree();
     try { processExpirations(); } catch (e) { console.error(e); }
     startMonitor();
     setInterval(() => { try { processExpirations(); } catch (e) { console.error(e); } }, 60 * 60 * 1000);

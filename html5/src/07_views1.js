@@ -69,19 +69,17 @@ function viewCrm() {
   const cands = S.subscriptions.filter((s) => s.status === "active" && s.planId !== top?.id);
   const uplift = cands.reduce((a, s) => a + (top.price - subPrice(s)), 0);
   const lastInt = (cid) => S.interactions.filter((i) => i.clientId === cid).sort((a, b) => b.at.localeCompare(a.at))[0];
-  return ph("Módulo 3", "CRM y suscripciones multi-nivel", "Cartera de clientes, historial de interacciones y planes con flujo de upgrade a IA.",
+  return ph("Planes", "Planes y ventas", "Los planes de la web, quién tiene cada uno y a quién ofrecerle uno mejor.",
     (can("billing.manage") ? btn("Planes", "plans", { ic: "settings" }) : "") + (can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "")) +
-  `<div class="grid g4 mb">${kpi("MRR", fmt.money(k.mrr), "", "brand")}${kpi("Clientes activos", k.activeClients, "", "ok")}${kpi("Prospectos", S.clients.filter((c) => c.status === "lead").length, "", "info")}${kpi("Potencial de upgrade", fmt.money(uplift), `${cands.length} suscripciones sin IA`, "warn")}</div>
-  <div class="grid g2 mb">${plans.map((p) => `<div class="card plan ${p.ai ? "ai" : ""}"><div class="row between"><h3 style="font-size:17px">${esc(p.name)}</h3>${p.ai ? pill("brand", "Automatizaciones + IA", true) : pill("", "Abono fijo")}</div>
-    <div class="num" style="font-size:30px;font-weight:650;margin-top:10px">${fmt.money(p.price)}<span class="small subtle"> /mes</span></div>
-    <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><p class="xs subtle" style="margin-top:12px">${S.subscriptions.filter((s) => s.planId === p.id && s.status === "active").length} clientes en este plan</p></div>`).join("")}</div>` +
+  `<div class="grid g4 mb">${kpi("Abonos por mes", fmt.money(k.mrr), "", "brand")}${kpi("Clientes activos", k.activeClients, "", "ok")}${kpi("Prospectos", S.clients.filter((c) => c.status === "lead").length, "", "info")}${kpi("Si todos pasaran a " + (top?.name ?? "Total"), fmt.money(uplift), `${cands.length} con un plan menor`, "warn")}</div>
+  <div class="mb">${planesHtml({ pie: (p) => { const n = S.subscriptions.filter((s) => s.planId === p.id && s.status === "active").length; return `<p class="xs subtle">${n === 1 ? "1 cliente en este plan" : n + " clientes en este plan"}</p>`; } })}</div>` +
   card("Cartera de clientes", table(["Cliente", "Estado", "Plan", ">Abono", "Responsable", "Último contacto", ""], clients.map((c) => {
     const s = activeSub(c.id), p = planOf(s), li = lastInt(c.id);
     const prev = s && top && p.id !== top.id ? prorate(s, top.id) : 0;
     return `<tr><td><div class="t">${esc(c.tradeName || c.legalName)}</div><div class="s">${esc(c.industry || "—")} · ${esc(c.city || "—")} · ${esc(c.taxId || "sin CUIT")}</div></td>
-      <td>${mapPill(CLIENT_STATUS, c.status)}</td><td>${p ? pill(p.ai ? "brand" : "", p.name) : '<span class="subtle">—</span>'}</td>
-      <td class="right num t">${s ? fmt.money(subPrice(s)) : "—"}</td><td>${esc(userName(c.ownerId))}</td><td class="xs">${li ? fmt.rel(li.at) : "—"}</td>
-      <td class="right nowrap">${can("billing.manage") && s && top && p.id !== top.id ? btn("Upgrade a IA", "upgrade", { sm: true, tone: "primary", ic: "spark", data: { id: s.id, plan: top.id, prev } }) : ""} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
+      <td>${mapPill(CLIENT_STATUS, c.status)}</td><td>${p ? pill(p.ai ? "brand" : p.code === "FREE" ? "ok" : "", p.name) : '<span class="subtle">—</span>'}</td>
+      <td class="right num t">${s ? (esFree(s) ? "Gratis" : fmt.money(subPrice(s))) : "—"}</td><td>${esc(userName(c.ownerId))}</td><td class="xs">${li ? fmt.rel(li.at) : "—"}</td>
+      <td class="right nowrap">${can("billing.manage") && s && top && p.id !== top.id ? btn("Pasar a " + esc(top.name), "upgrade", { sm: true, tone: "primary", ic: "spark", data: { id: s.id, plan: top.id, prev } }) : ""} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
   })));
 }
 const CLIENT_STATUS = { active: ["ok", "Activo"], lead: ["info", "Prospecto"], paused: ["warn", "Pausado"], churned: ["crit", "Baja"] };

@@ -497,6 +497,13 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 .side .inst{display:none}
 @media (max-width:860px){.toasts{top:70px;bottom:auto;width:calc(100vw - 28px)}.toast{max-width:100%}.top .install-slot{display:none}.side .inst{display:flex}}
 @media (max-width:600px){table.vbc-a td .vbt-nm{display:flex!important}table.vbc-a td:not(.vbc-main) .vbt-av{display:none}table.vbc-a td:not(.vbc-main) .vbt-nm{display:inline!important}table.vbc-a td:not(.vbc-main) .vbt-nm>div{display:inline}}
+
+/* ── planes, como en la web ── */
+.planes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:11px;margin-top:14px}.pl{display:flex;flex-direction:column;padding:18px;overflow:visible}.pl h3{font-family:Georgia,"Times New Roman",serif;font-size:20px}
+.pl .lema{color:var(--fg-subtle);font-size:13px}.pl .pr{font-size:25px;font-weight:800;margin-top:10px;line-height:1.2}.pl .pr small{display:inline-block;font-size:12.5px;font-weight:500;color:var(--fg-subtle)}.pl .cada{font-size:12.5px;color:var(--fg-muted);min-height:38px;margin-top:2px}
+.pl ul{list-style:none;margin:8px 0 14px;display:grid;gap:7px}.pl li{position:relative;padding-left:21px;font-size:13px;color:var(--fg-muted);line-height:1.4}.pl li::before{content:"✓";position:absolute;left:0;color:var(--ok);font-weight:800}.pl .pie{margin-top:auto}.pl .pie .btn{width:100%}
+.pl.actual{border:2px solid #FF841A;padding:17px}.pl.free{border-top:4px solid var(--ok)}.pl.free.actual{border-top-color:var(--ok)}.pl.free h3{color:var(--ok);font-family:var(--font);font-weight:800;letter-spacing:.06em}
+.per small{opacity:.8;font-weight:700}@media (max-width:860px){.pl .cada{min-height:0}}
 </style>
 </head>
 <body>
@@ -1300,6 +1307,7 @@ function applySnap(c, snap) {
   }
 }
 function pendientesDelPortal() {
+  if (Cloud.ready && Cloud.leader && Cloud.manager) asegurarFree();
   if (Cloud.ready && Cloud.manager) for (const n of S.notifications.filter((n2) => n2.kind === "alta")) {
     const u = S.users.find((u2) => "alta:" + u2.id === n.dedupe);
     if (u && !(u.entro >= n.at)) db.update("users", u.id, { entro: n.at }, { silent: true });
@@ -2235,7 +2243,7 @@ function requestUpgrade(planId, comment) {
   if (u.role !== "client_admin") throw new Error("Sólo el administrador de tu empresa puede solicitar cambios de plan");
   const p = db.get("plans", planId);
   if (S.tickets.some((t2) => t2.clientId === u.clientId && t2.category === "upgrade" && !["resolved", "closed"].includes(t2.status))) throw new Error("Ya hay una solicitud de cambio de plan en curso");
-  const t = createTicket({ clientId: u.clientId, subject: `Solicitud de upgrade a ${p.name}`, description: comment || "Solicitud generada desde el portal", category: "upgrade", priority: "high" });
+  const t = createTicket({ clientId: u.clientId, subject: `Quiere pasar al plan ${p.name}`, description: comment || "Solicitud generada desde el portal", category: "upgrade", priority: "high" });
   addInteraction(u.clientId, "ticket", `Solicitud de upgrade: ${p.name}`, comment || "");
   return t;
 }
@@ -2455,14 +2463,54 @@ function kpis() {
 }
 </script>
 <script>
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 const GRACIA_DIAS = 7;
 const PERIODOS = [[1, "1 mes", 0], [3, "3 meses", 0.05], [6, "6 meses", 0.1], [12, "1 año", 0.2], [24, "2 años", 0.25]];
 const PLANES_WEB = [
-  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, features: ["Ventas, caja y stock", "Factura electrónica ARCA", "Clientes, fiado y cuenta corriente", "Usuarios, permisos y reportes"] },
-  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, features: ["Todo lo del plan Base", "1 módulo extra a elección"] },
-  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119e3, ai: false, features: ["Todo lo del plan Base", "3 módulos extra a elección"] },
-  { id: "vb-total", code: "TOTAL", name: "Total", tier: 4, price: 175e3, ai: true, features: ["Todos los módulos", "Asistente de voz e IA", "Prioridad en soporte"] }
+  { id: "vb-free", code: "FREE", name: "FREE", tier: 0, price: 0, ai: false, lema: "Para empezar hoy", features: ["Punto de venta en el navegador, con 1 caja", "Sin límite de productos ni ventas", "Stock, caja con arqueo y reportes", "Ticket de 58 u 80 mm (no es factura)", "Respaldo gratis en la nube, si lo activás"] },
+  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, lema: "Ordená tu negocio", features: ["Punto de venta, lector y balanza", "Caja, stock, compras y proveedores", "Clientes, fiado y factura ARCA", "Funciona sin internet y sin luz", "Usuarios con permisos y auditoría"] },
+  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, lema: "Sumá un canal", features: ["Todo Base", "1 módulo a elección", "Club y cupones, equipo, logística, tienda online o paquete de tu rubro"] },
+  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119e3, ai: false, lema: "Manejalo con datos", features: ["Todo Base", "3 módulos a elección", "Launch Pad y centro inteligente", "Finanzas: resultados, flujo y gastos", "Cartelera TV y estudio de diseño", "Sistema personalizado de tu rubro"] },
+  { id: "vb-total", code: "TOTAL", name: "Total", tier: 4, price: 175e3, ai: true, lema: "Todo el sistema", features: ["Todo Pro", "Todos los módulos", "Asistente con IA por voz y escrito", "Lee facturas de proveedores con IA", "Contabilidad completa y bots", "Prioridad en soporte"] }
 ];
+const PDV_FREE = "https://vincularbusiness.com.ar/gratis/usar";
+const esFree = (s) => {
+  var _a;
+  return !!s && ((_a = planOf(s)) == null ? void 0 : _a.code) === "FREE";
+};
+const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por mes`;
+function asegurarFree() {
+  if (S.plans.length && !S.plans.some((p) => p.code === "FREE")) db.insert("plans", __spreadProps(__spreadValues({}, PLANES_WEB[0]), { active: true }), { silent: true });
+}
+function planesHtml({ actual = null, pie }) {
+  var _a;
+  const n = (_a = UI.periodo) != null ? _a : 1, [, , d] = PERIODOS.find((x) => x[0] === n), L = S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier);
+  return `<div class="tabs per" role="group" aria-label="Período de pago">${PERIODOS.map(([m, l, q]) => `<button type="button" data-act="plan-periodo" data-id="${m}" class="${m === n ? "on" : ""}" aria-pressed="${m === n}">${m === 1 ? "Mensual" : l}${q ? ` <small>−${q * 100} %</small>` : ""}</button>`).join("")}</div>
+  <div class="planes">${L.map((p) => {
+    const g = !p.price, mes = Math.round(p.price * (1 - d)), tot = Math.round(p.price * n * (1 - d));
+    return `<section class="card pl ${p.id === actual ? "actual" : ""} ${p.code === "FREE" ? "free" : ""}"><div class="row between"><h3>${esc(p.name)}</h3>${p.id === actual ? pill("brand", "Tu plan") : ""}</div>${p.lema ? `<p class="lema">${esc(p.lema)}</p>` : ""}
+      <div class="pr num">${g ? "$ 0" : fmt.money(mes)}<small>${g ? " para siempre" : " por mes"}</small></div><p class="cada">${g ? "Sin tarjeta y sin vencimiento" : n === 1 ? "Pagás mes a mes" : `Pagás ${fmt.money(tot)} cada ${PERIODOS.find((x) => x[0] === n)[1].replace(/^1 /, "")}. Ahorrás ${fmt.money(p.price * n - tot)}`}</p>
+      <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><div class="pie">${pie(p)}</div></section>`;
+  }).join("")}</div>`;
+}
 const diasHasta = (d) => d ? Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(todayISO() + "T00:00:00Z")) / 864e5) : null;
 function sumarMeses(d, n) {
   const [y, m, dd] = d.split("-").map(Number);
@@ -2478,6 +2526,7 @@ const SUB_EST = {
   gracia: ["warn", "En gracia"],
   vencida: ["crit", "Vencido"],
   suspendida: ["crit", "Suspendido"],
+  free: ["ok", "Gratis"],
   sinfecha: ["", "Sin vencimiento cargado"],
   sinplan: ["", "Sin plan"]
 };
@@ -2485,6 +2534,7 @@ function subEstado(s) {
   if (!s) return { k: "sinplan", dias: null };
   const dias = diasHasta(s.vence);
   if (s.status === "suspended") return { k: "suspendida", dias };
+  if (esFree(s)) return { k: "free", dias: null };
   if (!s.vence) return { k: "sinfecha", dias: null };
   return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : s.trial ? "prueba" : "aldia", dias };
 }
@@ -2527,7 +2577,7 @@ function salud(cid) {
   return { nivel: n, tono: ["ok", "warn", "crit"][n], motivos: m.sort((a, b) => b[0] - a[0]).map((x) => x[1]) };
 }
 function avisarVencimientos() {
-  for (const s of S.subscriptions.filter((s2) => s2.status === "active" && s2.vence)) {
+  for (const s of S.subscriptions.filter((s2) => s2.status === "active" && s2.vence && !esFree(s2))) {
     const d = diasHasta(s.vence);
     const et = d < 0 ? "v" : [1, 3, 10].find((x) => d <= x);
     if (et == null) continue;
@@ -2538,6 +2588,7 @@ function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
   need("billing.manage");
   const s = db.get("subscriptions", subId);
   amount = r2(amount);
+  if (esFree(s)) throw new Error("El plan FREE no se cobra. Primero pasalo a otro plan");
   if (!/^\d{4}-\d\d-\d\d$/.test(vence || "")) throw new Error("Elegí el nuevo vencimiento");
   if (s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
   if (!(amount >= 0)) throw new Error("Importe inválido");
@@ -3257,6 +3308,7 @@ function contractModal(id) {
       <div class="row">${btn("", "ctr-verify", { sm: true, tone: "ghost", ic: "shield", data: { id: v.id } })}${btn("", "ctr-dl", { sm: true, tone: "ghost", ic: "download", data: { id: v.id } })}</div></li>`).join("")}</ul>` : `<p class="subtle small">Sin PDF cargado.</p>`}`, { wide: true, footer: "" });
 }
 function viewCrm() {
+  var _a;
   const clients = [...S.clients].sort((a, b) => (a.tradeName || a.legalName).localeCompare(b.tradeName || b.legalName));
   const plans = S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier), top = plans[plans.length - 1];
   const k = kpis();
@@ -3264,20 +3316,21 @@ function viewCrm() {
   const uplift = cands.reduce((a, s) => a + (top.price - subPrice(s)), 0);
   const lastInt = (cid) => S.interactions.filter((i) => i.clientId === cid).sort((a, b) => b.at.localeCompare(a.at))[0];
   return ph(
-    "Módulo 3",
-    "CRM y suscripciones multi-nivel",
-    "Cartera de clientes, historial de interacciones y planes con flujo de upgrade a IA.",
+    "Planes",
+    "Planes y ventas",
+    "Los planes de la web, quién tiene cada uno y a quién ofrecerle uno mejor.",
     (can("billing.manage") ? btn("Planes", "plans", { ic: "settings" }) : "") + (can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "")
-  ) + `<div class="grid g4 mb">${kpi("MRR", fmt.money(k.mrr), "", "brand")}${kpi("Clientes activos", k.activeClients, "", "ok")}${kpi("Prospectos", S.clients.filter((c) => c.status === "lead").length, "", "info")}${kpi("Potencial de upgrade", fmt.money(uplift), `${cands.length} suscripciones sin IA`, "warn")}</div>
-  <div class="grid g2 mb">${plans.map((p) => `<div class="card plan ${p.ai ? "ai" : ""}"><div class="row between"><h3 style="font-size:17px">${esc(p.name)}</h3>${p.ai ? pill("brand", "Automatizaciones + IA", true) : pill("", "Abono fijo")}</div>
-    <div class="num" style="font-size:30px;font-weight:650;margin-top:10px">${fmt.money(p.price)}<span class="small subtle"> /mes</span></div>
-    <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><p class="xs subtle" style="margin-top:12px">${S.subscriptions.filter((s) => s.planId === p.id && s.status === "active").length} clientes en este plan</p></div>`).join("")}</div>` + card("Cartera de clientes", table(["Cliente", "Estado", "Plan", ">Abono", "Responsable", "Último contacto", ""], clients.map((c) => {
+  ) + `<div class="grid g4 mb">${kpi("Abonos por mes", fmt.money(k.mrr), "", "brand")}${kpi("Clientes activos", k.activeClients, "", "ok")}${kpi("Prospectos", S.clients.filter((c) => c.status === "lead").length, "", "info")}${kpi("Si todos pasaran a " + ((_a = top == null ? void 0 : top.name) != null ? _a : "Total"), fmt.money(uplift), `${cands.length} con un plan menor`, "warn")}</div>
+  <div class="mb">${planesHtml({ pie: (p) => {
+    const n = S.subscriptions.filter((s) => s.planId === p.id && s.status === "active").length;
+    return `<p class="xs subtle">${n === 1 ? "1 cliente en este plan" : n + " clientes en este plan"}</p>`;
+  } })}</div>` + card("Cartera de clientes", table(["Cliente", "Estado", "Plan", ">Abono", "Responsable", "Último contacto", ""], clients.map((c) => {
     const s = activeSub(c.id), p = planOf(s), li = lastInt(c.id);
     const prev = s && top && p.id !== top.id ? prorate(s, top.id) : 0;
     return `<tr><td><div class="t">${esc(c.tradeName || c.legalName)}</div><div class="s">${esc(c.industry || "—")} · ${esc(c.city || "—")} · ${esc(c.taxId || "sin CUIT")}</div></td>
-      <td>${mapPill(CLIENT_STATUS, c.status)}</td><td>${p ? pill(p.ai ? "brand" : "", p.name) : '<span class="subtle">—</span>'}</td>
-      <td class="right num t">${s ? fmt.money(subPrice(s)) : "—"}</td><td>${esc(userName(c.ownerId))}</td><td class="xs">${li ? fmt.rel(li.at) : "—"}</td>
-      <td class="right nowrap">${can("billing.manage") && s && top && p.id !== top.id ? btn("Upgrade a IA", "upgrade", { sm: true, tone: "primary", ic: "spark", data: { id: s.id, plan: top.id, prev } }) : ""} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
+      <td>${mapPill(CLIENT_STATUS, c.status)}</td><td>${p ? pill(p.ai ? "brand" : p.code === "FREE" ? "ok" : "", p.name) : '<span class="subtle">—</span>'}</td>
+      <td class="right num t">${s ? esFree(s) ? "Gratis" : fmt.money(subPrice(s)) : "—"}</td><td>${esc(userName(c.ownerId))}</td><td class="xs">${li ? fmt.rel(li.at) : "—"}</td>
+      <td class="right nowrap">${can("billing.manage") && s && top && p.id !== top.id ? btn("Pasar a " + esc(top.name), "upgrade", { sm: true, tone: "primary", ic: "spark", data: { id: s.id, plan: top.id, prev } }) : ""} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
   })));
 }
 const CLIENT_STATUS = { active: ["ok", "Activo"], lead: ["info", "Prospecto"], paused: ["warn", "Pausado"], churned: ["crit", "Baja"] };
@@ -3661,7 +3714,7 @@ function portalRecomienda(c) {
   var _a, _b;
   const code = "VB-" + String(c.id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase();
   const name = c.tradeName || c.legalName;
-  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. El primer mes es gratis. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(((_a = S.settings.channels) == null ? void 0 : _a.whatsapp) || "5493874484132").replace(/\D/g, "")}`);
+  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. Los primeros 14 días son gratis. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(((_a = S.settings.channels) == null ? void 0 : _a.whatsapp) || "5493874484132").replace(/\D/g, "")}`);
   const aviso = encodeURIComponent(`Hola Vincular Business, les recomendé un negocio. Mi código es ${code}. El negocio es: `);
   return `<div class="card mb" style="padding:20px 24px;background:rgba(255,122,26,.06);box-shadow:inset 0 0 0 1px rgba(255,122,26,.25)">
     <div class="row between" style="flex-wrap:wrap;gap:14px"><div><b style="font-size:17px">Recomendá y ganá</b>
@@ -3821,9 +3874,9 @@ const A = {
     el.nextElementSibling.hidden = ab;
   },
   cobrar: () => {
-    const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c)));
+    const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && !esFree(x.s) && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c)));
     if (!L.length) {
-      toast("Primero cargale un plan a un cliente", "warn");
+      toast("Primero cargale un plan pago a un cliente", "warn");
       location.hash = "#/cobros";
       return;
     }
@@ -4023,8 +4076,8 @@ const A = {
 Diferencia prorrateada este mes: ${fmt.money(Number(el.dataset.prev), true)}`, { ok: "Aplicar upgrade", title: "Upgrade de plan" })) return;
     run(() => changePlan(s.id, p.id), (c) => `Upgrade aplicado · prorrateo ${fmt.money(c.prorated, true)}`);
   },
-  plans: () => openModal("Planes de abono", `<div class="notice row between wrap"><span>La web ofrece Base, Crecer, Pro y Total.</span>${btn("Usar los planes de la web", "plans-web", { sm: true })}</div>` + S.plans.filter((p) => p.active).map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
-      ${field("Nombre", `<input class="in" name="name:${p.id}" value="${esc(p.name)}">`)}${field("Precio mensual", `<input class="in num" type="number" min="0" name="price:${p.id}" value="${p.price}">`)}
+  plans: () => openModal("Planes de abono", `<div class="notice row between wrap"><span>La web ofrece FREE, Base, Crecer, Pro y Total.</span>${btn("Usar los planes de la web", "plans-web", { sm: true })}</div>` + S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier).map((p) => `<div class="card" style="padding:14px;margin-bottom:10px"><div class="fgrid">
+      ${field("Nombre", `<input class="in" name="name:${p.id}" value="${esc(p.name)}">`)}${field("Precio mensual", `<input class="in num" type="number" min="0" name="price:${p.id}" value="${p.price}" ${p.code === "FREE" ? "readonly" : ""}>`)}
       ${field("Beneficios (uno por línea)", `<textarea class="in" rows="3" name="feat:${p.id}">${esc(p.features.join("\n"))}</textarea>`, "", "full")}</div></div>`).join("") + `<p class="xs subtle">El cambio de precio de lista no altera precios pactados (override) ya existentes.</p>`, {
     submit: (f) => {
       need("billing.manage");
@@ -4032,6 +4085,7 @@ Diferencia prorrateada este mes: ${fmt.money(Number(el.dataset.prev), true)}`, {
       S.plans.filter((p) => "price:" + p.id in d).forEach((p) => {
         const price = Number(d["price:" + p.id]);
         if (!(price >= 0)) throw new Error("Precio inválido");
+        if (p.code === "FREE" && price) throw new Error("El plan FREE siempre es gratis");
         db.update("plans", p.id, { name: d["name:" + p.id], price, features: d["feat:" + p.id].split("\n").map((x) => x.trim()).filter(Boolean) });
       });
       return "Planes actualizados";
@@ -4194,7 +4248,10 @@ Diferencia ${fmt.money(r2(cnt - exp), true)}`, { title: "Cerrar caja", ok: "Cerr
   "portal-upgrade": async (el) => {
     const c = await ask("¿Algún comentario para tu ejecutivo? (opcional)", { input: true, title: "Solicitar cambio de plan", ok: "Enviar solicitud" });
     if (c == null) return;
-    run(() => requestUpgrade(el.dataset.id, c), "Solicitud enviada. Te contactamos en breve.");
+    run(() => requestUpgrade(el.dataset.id, `Período de pago: ${PERIODOS.find((x) => {
+      var _a;
+      return x[0] === ((_a = UI.periodo) != null ? _a : 1);
+    })[1]}.${c ? " " + c : ""}`), "Solicitud enviada. Te contactamos en breve.");
   },
   /* auditoría */
   "audit-verify": () => {
@@ -4451,6 +4508,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }, 60 * 60 * 1e3);
     } else {
       loadState();
+      asegurarFree();
       try {
         processExpirations();
       } catch (e) {
@@ -4573,8 +4631,8 @@ function viewClientes() {
     const malos = rs.filter((r) => info(r).status === "down").length;
     return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small></span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
-      <td data-l="Plan">${s ? `<span class="t">${esc((_a2 = planOf(s)) == null ? void 0 : _a2.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
-      <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td>
+      <td data-l="Plan">${s ? `<span class="t">${esc((_a2 = planOf(s)) == null ? void 0 : _a2.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
+      <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td>
       <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
   }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`;
 }
@@ -4597,9 +4655,9 @@ function viewCliente() {
     ${card("Historial", `<ul class="list">${ints.slice(0, 12).map((i) => `<li><div class="row"><b class="small grow">${esc(i.subject)}</b><span class="xs subtle">${INT_KIND[i.kind] || ""} · ${esc(userName(i.userId))} · ${fmt.rel(i.at)}</span></div>${i.body ? `<div class="small muted">${esc(i.body)}</div>` : ""}</li>`).join("") || '<li class="empty">Sin contactos registrados</li>'}</ul>`, { action: can("crm.write") ? btn("Registrar contacto", "ci-new", { sm: true, data: { id } }) : "" })}
   </div><div class="grid" style="align-content:start">
     ${card("Plan y vencimiento", `<div class="card-b">${s ? `<div class="row between"><b style="font-size:17px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k)}</div>
-        <div class="datos"><div><span>Abono</span>${fmt.money(subPrice(s))} por mes</div><div><span>Vence</span>${s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
+        <div class="datos"><div><span>Abono</span>${precioTxt(s)}</div><div><span>Vence</span>${esFree(s) ? "No vence" : s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
-        ${bill ? `<div class="row wrap">${btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn("Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
+        ${bill ? `<div class="row wrap">${esFree(s) ? "" : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } })}${btn(esFree(s) ? "Cambiar de plan" : "Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
     ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc(c.systemName))}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
@@ -4621,13 +4679,13 @@ function viewCobros() {
   });
   const n = (...k) => L.filter((x) => k.includes(x.e.k)), bill = can("billing.manage"), tot = (a) => fmt.money(a.reduce((t, x) => t + subPrice(x.s), 0));
   const ven = n("vencida", "gracia"), por = n("porvencer");
-  return ph("Cobros", "Vencimientos y cobros", "Quién vence, quién avisó un pago y a quién escribirle.", bill ? btn("Planes y precios", "plans", { ic: "settings" }) : "") + `<div class="grid g4 mb">${kpi("Pagos para confirmar", L.filter((x) => x.pi).length, "", L.some((x) => x.pi) ? "warn" : "")}${kpi("Vencidos", ven.length, ven.length ? tot(ven) : "", ven.length ? "crit" : "")}${kpi("Vencen en 10 días", por.length, por.length ? tot(por) : "", por.length ? "warn" : "")}${kpi("Al día", n("aldia", "prueba").length)}</div>
+  return ph("Cobros", "Vencimientos y cobros", "Quién vence, quién avisó un pago y a quién escribirle.", bill ? btn("Planes y precios", "plans", { ic: "settings" }) : "") + `<div class="grid g4 mb">${kpi("Pagos para confirmar", L.filter((x) => x.pi).length, "", L.some((x) => x.pi) ? "warn" : "")}${kpi("Vencidos", ven.length, ven.length ? tot(ven) : "", ven.length ? "crit" : "")}${kpi("Vencen en 10 días", por.length, por.length ? tot(por) : "", por.length ? "warn" : "")}${kpi("Al día", n("aldia", "prueba", "free").length, n("free").length ? `${n("free").length} con el plan FREE` : "")}</div>
   <div class="card"><div class="tw"><table><thead><tr><th>Cliente</th><th>Plan</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody>${L.map(({ c, s, e, pi }) => {
     var _a;
     return `<tr>
-    <td><a class="t" href="#/cliente?id=${c.id}">${esc(nombreDe(c))}</a>${pi ? `<div class="s t-warn">Avisó un pago ${fmt.rel(pi.at)}</div>` : ""}</td><td data-l="Plan">${s ? `<span class="t">${esc((_a = planOf(s)) == null ? void 0 : _a.name)}</span><div class="s">${fmt.money(subPrice(s))} por mes</div>` : '<span class="subtle">Sin plan</span>'}</td>
-    <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : '<span class="subtle">Sin fecha</span>'}</td><td data-l="Estado">${mapPill(SUB_EST, e.k)}</td>
-    <td class="right nowrap">${["porvencer", "gracia", "vencida", "suspendida"].includes(e.k) ? waBtn(c, s, "Avisar") : ""} ${bill ? !s ? btn("Cargar plan", "sub-alta", { sm: true, data: { id: c.id } }) : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { sm: true, tone: pi ? "primary" : "outline", data: { id: s.id } }) : ""}</td></tr>`;
+    <td><a class="t" href="#/cliente?id=${c.id}">${esc(nombreDe(c))}</a>${pi ? `<div class="s t-warn">Avisó un pago ${fmt.rel(pi.at)}</div>` : ""}</td><td data-l="Plan">${s ? `<span class="t">${esc((_a = planOf(s)) == null ? void 0 : _a.name)}</span><div class="s">${precioTxt(s)}</div>` : '<span class="subtle">Sin plan</span>'}</td>
+    <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td><td data-l="Estado">${mapPill(SUB_EST, e.k)}</td>
+    <td class="right nowrap">${["porvencer", "gracia", "vencida", "suspendida"].includes(e.k) ? waBtn(c, s, "Avisar") : ""} ${bill ? !s ? btn("Cargar plan", "sub-alta", { sm: true, data: { id: c.id } }) : esFree(s) ? btn("Cambiar de plan", "sub-editar", { sm: true, data: { id: s.id } }) : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { sm: true, tone: pi ? "primary" : "outline", data: { id: s.id } }) : ""}</td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">Todavía no hay clientes activos</td></tr>'}</tbody></table></div></div>`;
 }
 function viewMonitor() {
@@ -4681,17 +4739,19 @@ function invitar(u) {
   openModal("Invitar a " + esc(u.name), `<p class="muted mb">Mandale este mensaje. La primera vez que entre crea su cuenta con su contraseña o con Google.</p><textarea class="in" id="inv-txt" rows="8" readonly>${esc(t)}</textarea>`, { footer: `<div class="modal-f">${btn("Copiar mensaje", "acc-copiar")}${telWa(c.phone) ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), t))}">${icon("wa")}Enviar por WhatsApp</a>` : ""}</div>` });
 }
 function subForm(s, cid) {
-  var _a;
+  var _a, _b;
   const c = db.get("clients", cid);
-  return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === (s == null ? void 0 : s.planId)).map((p) => [p.id, `${p.name} · ${fmt.money(p.price)}`]), s == null ? void 0 : s.planId)}</select>`)}
-    ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${(_a = s == null ? void 0 : s.priceOverride) != null ? _a : ""}">`, "Vacío: usa el precio del plan.")}
+  return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === (s == null ? void 0 : s.planId)).map((p) => [p.id, `${p.name} · ${p.price ? fmt.money(p.price) : "gratis"}`]), (_a = s == null ? void 0 : s.planId) != null ? _a : "vb-base")}</select>`)}
+    ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${(_b = s == null ? void 0 : s.priceOverride) != null ? _b : ""}">`, "Vacío: usa el precio del plan.")}
     ${field("Vence", `<input class="in" type="date" name="vence" value="${s ? s.vence || "" : sumarMeses(todayISO(), 1)}">`)}
-    <label class="row small muted" style="margin-top:22px"><input type="checkbox" name="trial" ${(s == null ? void 0 : s.trial) ? "checked" : ""}> Es una prueba gratis</label></div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
+    <label class="row small muted" style="margin-top:22px"><input type="checkbox" name="trial" ${(s == null ? void 0 : s.trial) ? "checked" : ""}> Es una prueba gratis</label></div><p class="xs subtle">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal. El plan FREE no lleva precio ni vencimiento.</p>`;
 }
 const leerSub = (f) => {
+  var _a;
   need("billing.manage");
   const d = formData(f);
   if (!d.planId) throw new Error("Elegí un plan");
+  if (((_a = db.get("plans", d.planId)) == null ? void 0 : _a.code) === "FREE") return { planId: d.planId, priceOverride: null, vence: null, trial: false };
   return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: !!d.trial };
 };
 Object.assign(A, {
@@ -4787,8 +4847,14 @@ Object.assign(A, {
       db.update("subscriptions", s.id, { status: sus ? "active" : "suspended" });
     }, sus ? "Servicio reactivado" : "Servicio suspendido");
   },
+  "plan-periodo": (el) => {
+    UI.periodo = +el.dataset.id;
+    render();
+  },
   "sub-pago": (el) => {
-    const s = db.get("subscriptions", el.dataset.id), precio = subPrice(s), desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), caja = can("pos.operate") && !!openSessionOf();
+    const s = db.get("subscriptions", el.dataset.id);
+    if (esFree(s)) return toast("El plan FREE no se cobra. Primero pasalo a otro plan.", "warn");
+    const precio = subPrice(s), desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), caja = can("pos.operate") && !!openSessionOf();
     const calc = (n) => {
       const x = PERIODOS.find((q) => q[0] === n);
       return Math.round(precio * n * (1 - x[2]));
@@ -4813,7 +4879,7 @@ Object.assign(A, {
     };
   },
   "plans-web": async () => {
-    if (!await ask("Se cargan Base, Crecer, Pro y Total con los precios mensuales de la web. Los planes anteriores se conservan sólo si algún cliente los usa.", { title: "Usar los planes de la web", ok: "Usar estos planes" })) return;
+    if (!await ask("Se cargan FREE, Base, Crecer, Pro y Total con los precios mensuales de la web. Los planes anteriores se conservan sólo si algún cliente los usa.", { title: "Usar los planes de la web", ok: "Usar estos planes" })) return;
     run(() => {
       need("billing.manage");
       for (const p of PLANES_WEB) db.get("plans", p.id) ? db.update("plans", p.id, __spreadProps(__spreadValues({}, p), { active: true })) : db.insert("plans", __spreadProps(__spreadValues({}, p), { active: true }));
@@ -4879,7 +4945,7 @@ document.addEventListener("input", (ev) => {
 });
 </script>
 <script>
-const PREVIEW_OK = /* @__PURE__ */ new Set(["menu", "menu-fijar", "menu-grupo", "ptab", "cli-preview-fin", "theme", "doc-print", "modal-close", "modal-bg", "logout"]);
+const PREVIEW_OK = /* @__PURE__ */ new Set(["plan-periodo", "menu", "menu-fijar", "menu-grupo", "ptab", "cli-preview-fin", "theme", "doc-print", "modal-close", "modal-bg", "logout"]);
 const PTABS = [["inicio", "Inicio", "dashboard"], ["sistema", "Mi sistema", "monitor"], ["pagos", "Pagos", "pos"], ["soporte", "Soporte", "chat"], ["plan", "Mi plan", "docs"]];
 const waVB = (t) => {
   var _a;
@@ -4899,7 +4965,7 @@ function viewPortal() {
   document.documentElement.classList.toggle("vista-previa", !!pv);
   return `<div class="portal">${pv ? `<div class="pv-bar"><span>Así ve el portal <b>${esc(nombreDe(c))}</b></span>${btn("Volver al panel", "cli-preview-fin", { sm: true })}</div>` : ""}
   <div class="app">${vbLateral({ marca: nombreDe(c), sub: "Portal Vincular Business", items: PTABS.map(([id, label]) => ({ id: id === "plan" ? "crm" : id, label, activo: id === tab, attr: at(id), badge: id === "soporte" ? ab : 0 })), u: pv ? { name: nombreDe(c) } : u, rol: pv ? "Vista previa" : "Cliente", salir: !pv, principal: { act: "portal-ayuda", t: "Pedir ayuda", ic: "🙋" }, publico: c.web ? `<a class="p" target="_blank" rel="noopener" href="${esc(c.web)}">${fe("🖥")}Abrir mi sistema</a>` : "" })}
-  <div class="main">${vbSuperior({ nombre: nombreDe(c), chips: d.s ? `<span class="chip ${SUB_EST[d.e.k][0]}">${d.p ? "Plan " + esc(d.p.name) + " · " : ""}${SUB_EST[d.e.k][1]}</span>` : "" })}
+  <div class="main">${vbSuperior({ nombre: nombreDe(c), chips: d.s ? `<span class="chip ${SUB_EST[d.e.k][0]}">${d.p ? "Plan " + esc(d.p.name) + (d.e.k === "free" ? "" : " · ") : ""}${d.e.k === "free" ? "" : SUB_EST[d.e.k][1]}</span>` : "" })}
   <main class="content" id="view" data-route="portal">${PV[tab](d)}<p class="vb-firma">Desarrollado por <b>Vincular Business</b> · WhatsApp ${DEV.wa}</p></main></div>
   ${vbAbajo(PTABS.map(([id, l]) => [id === "plan" ? "crm" : id, l, id === tab, at(id), id === "soporte" ? ab : 0]))}</div></div>`;
 }
@@ -4913,21 +4979,29 @@ const bloqueVence = (d) => {
   const { s, p, e } = d, pi = pagoInformado(d.cid);
   if (!s) return "";
   const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, prueba: `Tu prueba gratis termina ${enDias(e.dias)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Escribinos para ponerlo al día`, suspendida: "Tus datos están guardados. Escribinos para reactivarlo", sinfecha: "" }[e.k];
+  if (e.k === "free") return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p.name)}</b>${mapPill(SUB_EST, "free")}</div><p class="muted" style="margin:6px 0 14px">No pagás nada y no vence. Cuando quieras más, pasás al sistema completo sin perder tus productos ni tus ventas.</p><div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${PDV_FREE}">Abrir el punto de venta</a>${btn("Ver los planes", "ptab", { tone: "primary", data: { id: "plan" } })}</div></div>`);
   return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${fmt.money(subPrice(s))} por mes${txt ? ". " + txt + "." : "."}</p>
     ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${(p == null ? void 0 : p.name) || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}Pedir datos de pago</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
 };
 const listaTk = (L) => `<ul class="list">${L.map((t) => `<li class="row" style="cursor:pointer" data-act="tk-open" data-id="${t.id}"><span class="grow"><b class="small">${esc(t.subject)}</b><div class="xs subtle">${t.number == null ? "" : tkNo(t) + " · "}${fmt.rel(t.at)}</div></span>${mapPill(TICKET_STATUS, t.status)}</li>`).join("") || '<li class="empty">No tenés pedidos abiertos</li>'}</ul>`;
 const PV = {
-  inicio: (d) => estadoServicio(d) + `<div class="qas mb">${accion("🙋", "Pedir ayuda", 'data-act="portal-ayuda"', "Escribile al equipo", true)}${accion("💳", "Avisar un pago", 'data-act="portal-pago"', "Lo confirmamos nosotros")}${accion("🧾", "Mis recibos", 'data-act="ptab" data-id="pagos"', "Ver e imprimir")}${accion("🎁", "Recomendar", 'data-act="ptab" data-id="plan"', "Ganá descuentos")}</div>
+  inicio: (d) => estadoServicio(d) + `<div class="qas mb">${accion("🙋", "Pedir ayuda", 'data-act="portal-ayuda"', "Escribile al equipo", true)}${d.e.k === "free" ? accion("⭐", "Mejorar mi plan", 'data-act="ptab" data-id="plan"', "Mirá lo que suma cada uno") : accion("💳", "Avisar un pago", 'data-act="portal-pago"', "Lo confirmamos nosotros")}${accion("🧾", "Mis recibos", 'data-act="ptab" data-id="pagos"', "Ver e imprimir")}${accion("🎁", "Recomendar", 'data-act="ptab" data-id="plan"', "Ganá descuentos")}</div>
     <div class="grid g2">${bloqueVence(d)}${card("Tus pedidos", listaTk(d.tks.filter((t) => !["resolved", "closed"].includes(t.status)).slice(0, 5)))}</div>`,
   sistema: (d) => estadoServicio(d) + card("Funcionamiento", d.rs.length ? `<ul class="list">${d.rs.map(filaSistema).join("")}</ul>` : '<div class="empty">Sin sistemas cargados</div>', { sub: "Cada barra es un día de los últimos 30", cls: "mb" }) + card("Datos de tu sistema", `<div class="card-b datos" style="margin:0"><div><span>Sistema</span>${esc(d.c.systemName || "Sistema Vincular Business")}</div>${d.c.altaDate ? `<div><span>Alta</span>${fmt.date(d.c.altaDate)}</div>` : ""}${d.c.entregaDate ? `<div><span>Entrega</span>${fmt.date(d.c.entregaDate)}</div>` : ""}</div>`),
   pagos: (d) => `<div class="mb">${bloqueVence(d)}</div>` + card("Recibos y facturas", `<div class="tw"><table><thead><tr><th>Comprobante</th><th>Fecha</th><th class="right">Importe</th><th></th></tr></thead><tbody>${d.docs.map((x) => `<tr><td><span class="t">${docLabel(x)}</span> ${x.status === "voided" ? pill("crit", "Anulado") : ""}</td><td data-l="Fecha">${fmt.date(x.issuedAt)}</td><td data-l="Importe" class="right num t">${fmt.money(x.total, true)}</td><td class="right">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: x.id } })}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">Todavía no hay comprobantes</td></tr>'}</tbody></table></div>`),
   soporte: (d) => `<div class="grid g2">${card("Pedir ayuda", `<div class="card-b"><form id="portal-ticket">${newTicketForm(d.cid)}<button class="btn primary block" type="submit" ${UI.preview ? "disabled" : ""}>${icon("send")}Enviar pedido</button></form><a class="btn ghost block" style="margin-top:8px" target="_blank" rel="noopener" href="${waVB(`Hola, soy de ${nombreDe(d.c)} y necesito ayuda.`)}">${icon("wa")}Prefiero WhatsApp</a></div>`)}${card("Tus pedidos", listaTk(d.tks))}</div>`,
   plan: (d) => {
-    const up = d.p ? S.plans.filter((x) => x.active && x.tier > d.p.tier).sort((a, b) => a.tier - b.tier)[0] : null, pend = d.tks.some((t) => t.category === "upgrade" && !["resolved", "closed"].includes(t.status)), k = d.ctr;
-    return `<div class="grid g2 mb">${card(d.p ? "Plan " + esc(d.p.name) : "Tu plan", d.p ? `<div class="card-b plan" style="padding:20px"><ul style="margin:0">${d.p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>` : '<div class="empty">Todavía no hay un plan cargado</div>')}
-    ${card("Contrato", k ? `<div class="card-b"><div class="row between"><b>${esc(k.title)}</b>${mapPill(CONTRACT_STATUS, k.status)}</div><p class="small muted" style="margin:8px 0 12px">Del ${fmt.date(k.startDate)} al ${fmt.date(k.endDate)}</p>${k.currentVersionId ? btn("Descargar PDF", "ctr-dl", { sm: true, ic: "download", data: { id: k.currentVersionId } }) : ""}</div>` : '<div class="empty">Sin contrato cargado</div>')}</div>
-    ${up ? card(`Pasá a ${esc(up.name)}`, `<div class="card-b"><p class="muted">${up.features.map(esc).join(" · ")}</p><p style="margin:10px 0 14px"><b>${fmt.money(up.price)}</b> por mes</p>${pend ? pill("info", "Ya recibimos tu pedido", true) : d.admin ? btn("Quiero este plan", "portal-upgrade", { tone: "primary", data: { id: up.id } }) : '<p class="small subtle">Pedíselo al administrador de tu empresa.</p>'}</div>`, { cls: "mb" }) : ""}${portalRecomienda(d.c)}`;
+    var _a;
+    const pend = d.tks.some((t) => t.category === "upgrade" && !["resolved", "closed"].includes(t.status)), k = d.ctr, act = S.plans.some((p) => {
+      var _a2;
+      return p.active && p.id === ((_a2 = d.p) == null ? void 0 : _a2.id);
+    });
+    return `<h4 class="sec">Tu plan y los que podés elegir</h4><div class="mb">${planesHtml({ actual: (_a = d.p) == null ? void 0 : _a.id, pie: (p) => {
+      var _a2, _b;
+      return p.id === ((_a2 = d.p) == null ? void 0 : _a2.id) ? `<p class="small muted">${p.code === "FREE" ? `<a class="btn outline block" target="_blank" rel="noopener" href="${PDV_FREE}">Abrir el punto de venta</a>` : ((_b = d.s) == null ? void 0 : _b.vence) ? "Vence el " + fmt.date(d.s.vence) : "Es el que tenés hoy"}</p>` : d.p && p.tier < d.p.tier ? "" : pend ? pill("info", "Ya recibimos tu pedido", true) : !d.admin ? '<p class="small subtle">Pedíselo al administrador de tu empresa.</p>' : p.code === "FREE" ? `<a class="btn outline block" target="_blank" rel="noopener" href="${PDV_FREE}">Usar gratis</a>` : btn("Quiero este plan", "portal-upgrade", { tone: "primary", data: { id: p.id } });
+    } })}</div>
+    ${d.p && !act ? card("Plan " + esc(d.p.name), `<div class="card-b plan" style="padding:20px"><p>${precioTxt(d.s)}</p><ul>${d.p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>`, { cls: "mb" }) : ""}
+    ${card("Contrato", k ? `<div class="card-b"><div class="row between"><b>${esc(k.title)}</b>${mapPill(CONTRACT_STATUS, k.status)}</div><p class="small muted" style="margin:8px 0 12px">Del ${fmt.date(k.startDate)} al ${fmt.date(k.endDate)}</p>${k.currentVersionId ? btn("Descargar PDF", "ctr-dl", { sm: true, ic: "download", data: { id: k.currentVersionId } }) : ""}</div>` : '<div class="empty">Sin contrato cargado</div>', { cls: "mb" })}${portalRecomienda(d.c)}`;
   }
 };
 Object.assign(A, {
@@ -4947,6 +5021,7 @@ Object.assign(A, {
   },
   "portal-pago": () => {
     const cid = currentUser().clientId;
+    if (esFree(activeSub(cid))) return toast("Tu plan es gratis: no tenés nada que pagar", "ok");
     if (pagoInformado(cid)) return toast("Ya recibimos tu aviso de pago", "warn");
     openModal("Avisar un pago", `<div class="fgrid">${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="amount" value="${subPrice(activeSub(cid)) || ""}">`)}${field("Medio de pago", `<select class="in" name="method">${opts([["transfer", "Transferencia"], ["mercadopago", "Mercado Pago"], ["cash", "Efectivo"], ["other", "Otro"]])}</select>`)}${field("Fecha", `<input class="in" type="date" name="date" value="${todayISO()}" max="${todayISO()}">`)}${field("Número de operación (opcional)", `<input class="in" name="ref">`)}</div>`, { submitLabel: "Avisar pago", submit: (f) => {
       const d = formData(f);
@@ -5765,7 +5840,7 @@ function printClientFicha(id) {
     <h2>Contacto</h2>
     <div class="grilla">${vbCampo("Email", c.email)}${vbCampo("Teléfono / WhatsApp", c.phone)}${vbCampo("Sitio o sistema", c.web)}${vbCampo("Responsable en Vincular Business", userName(c.ownerId))}</div>
     <h2>Servicio contratado</h2>
-    <div class="grilla">${vbCampo("Plan", p ? p.name : "")}${vbCampo("Precio mensual", s ? fmt.money(subPrice(s)) : "")}${vbCampo("Desde", s ? fmt.date(s.startedAt) : "")}${vbCampo("Alta como cliente", fmt.date(c.createdAt))}</div>
+    <div class="grilla">${vbCampo("Plan", p ? p.name : "")}${vbCampo("Precio mensual", s ? esFree(s) ? "Gratis" : fmt.money(subPrice(s)) : "")}${vbCampo("Desde", s ? fmt.date(s.startedAt) : "")}${vbCampo("Alta como cliente", fmt.date(c.createdAt))}</div>
     <h2>Sistemas y servicios</h2>
     <table><thead><tr><th>Servicio</th><th>Tipo</th><th>Dirección</th><th>Estado</th></tr></thead><tbody>
       ${res.length ? res.map((r) => `<tr><td><b>${esc(r.publicName || r.name)}</b></td><td>${esc(r.kind)}</td><td>${esc(r.endpoint || "")}</td><td>${r.status === "operational" ? "En línea" : esc(r.status || "")}</td></tr>`).join("") : `<tr><td colspan="4" class="mut">Sin sistemas cargados</td></tr>`}</tbody></table>
@@ -5787,7 +5862,7 @@ function printContrato(id) {
     <ol>
       <li><b>Objeto.</b> El Proveedor brinda al Cliente el uso del sistema de gestión Vincular Business${res.length ? " y los servicios: " + res.map((r) => esc(r.publicName || r.name)).join(", ") : ""}, con su implementación, actualizaciones, respaldo de datos en la nube y soporte.</li>
       <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L("")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
-      <li><b>Prueba sin cargo.</b> El primer mes es sin cargo. Al terminar, el Cliente decide si activa el plan. No hay cobros ni renovaciones automáticas.</li>
+      <li><b>Prueba sin cargo.</b> Los primeros 14 días son sin cargo. Al terminar, el Cliente decide si activa el plan. No hay cobros ni renovaciones automáticas.</li>
       <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
       <li><b>Falta de pago.</b> Si un período no se paga, el Proveedor avisa al Cliente por el sistema y por WhatsApp para regularizarlo.</li>
       <li><b>Soporte.</b> Por WhatsApp ${esc(DEV.wa)}, por el portal del cliente y la página de soporte, en días y horarios hábiles.</li>
@@ -6414,6 +6489,11 @@ ${asLista(L, nombreDe)}` : "No hay pagos para confirmar.", b: [asIr("Vencimiento
     const k = kpis();
     return { m: `Los planes activos suman ${fmt.money(k.mrr)} por mes. En ${fmt.date(todayISO()).slice(3)} emitiste comprobantes por ${fmt.money(k.sales)}.` };
   }, "cuánto facturo por mes"],
+  ["crm.read", /\b(?:gratis|(?:plan|usan|tienen) free|free)\b/, () => {
+    const L = S.clients.filter((c) => esFree(activeSub(c.id)));
+    return { m: L.length ? `Con el plan FREE:
+${asLista(L, nombreDe)}` : "Todavía no hay clientes con el plan FREE.", b: [asIr("Planes y ventas", "#/crm")] };
+  }],
   ["crm.read", /\bcuantos clientes\b/, () => ({ m: `Tenés ${plur(kpis().activeClients, "cliente activo", "clientes activos")}.`, b: [asIr("Ver clientes", "#/clientes")] })],
   ["tickets.read", /\b(?:tickets?|pedidos? de (?:ayuda|soporte)|reclamos)\b/, () => {
     const L = S.tickets.filter((t) => ["open", "in_progress"].includes(t.status));
@@ -6448,8 +6528,9 @@ const AS_CLIENTE = [
   [null, /\b(?:vence|vencimiento|cuanto (?:pago|sale|cuesta|debo)|mi plan|abono)\b/, () => {
     var _a;
     const s = asSub(), e = subEstado(s);
-    return { m: s ? `Tenés el plan ${(_a = planOf(s)) == null ? void 0 : _a.name}, ${fmt.money(subPrice(s))} por mes.${s.vence ? ` ${e.dias < 0 ? "Venció" : "Vence"} el ${fmt.date(s.vence)}, ${enDias(e.dias)}.` : ""}` : "Todavía no hay un plan cargado.", b: [asBt("Ver pagos", "ptab", { id: "pagos" })] };
+    return { m: esFree(s) ? "Tenés el plan FREE: no pagás nada y no vence." : s ? `Tenés el plan ${(_a = planOf(s)) == null ? void 0 : _a.name}, ${fmt.money(subPrice(s))} por mes.${s.vence ? ` ${e.dias < 0 ? "Venció" : "Vence"} el ${fmt.date(s.vence)}, ${enDias(e.dias)}.` : ""}` : "Todavía no hay un plan cargado.", b: [asBt("Ver pagos", "ptab", { id: "pagos" })] };
   }, "cuándo vence mi plan"],
+  [null, /\b(?:planes|cambiar de plan|mejorar (?:mi |el )?plan)\b/, () => ({ m: "Te muestro los planes.", hace: () => A.ptab({ dataset: { id: "plan" } }) }), "qué planes hay"],
   [null, /\b(?:pague|avisar (?:un )?pago|ya pague|transferi)\b/, () => ({ m: "Completá los datos y tocá «Avisar pago».", hace: () => A["portal-pago"]() }), "ya pagué"],
   [null, /\b(?:recibos?|facturas?|comprobantes?)\b/, () => {
     const d = S.documents.filter((d2) => d2.type !== "ticket").sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))[0];
