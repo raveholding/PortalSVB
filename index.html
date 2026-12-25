@@ -2589,12 +2589,12 @@ const cmpVer = (a, b) => {
   return 0;
 };
 const ultimaVB = () => {
-  var _a;
-  return Object.values(((_a = ESTADO.data) == null ? void 0 : _a.sistemas) || {}).map((x) => x.version).filter((v) => v && +v.split(".")[0] >= 26).sort(cmpVer).pop() || null;
+  var _a, _b;
+  return ((_b = (_a = ESTADO.data) == null ? void 0 : _a.sistemas["raveholding.github.io/almacenrave"]) == null ? void 0 : _b.version) || null;
 };
 const atrasada = (v) => {
   const u = ultimaVB();
-  return !!(v && u && +v.split(".")[0] >= 26 && cmpVer(v, u) < 0);
+  return !!(v && u && v.split(".")[0] === u.split(".")[0] && cmpVer(v, u) < 0);
 };
 const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";

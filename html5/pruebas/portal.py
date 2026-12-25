@@ -8,7 +8,7 @@ sis = json.loads((RAIZ / "monitor/sistemas.json").read_text())
 def ent(s, i):
     caido = "Clinicadelapc" in s["url"]
     return {**s, "ok": not caido, "http": 404 if caido else 200, "lat": 180 + i * 9, "error": "Error 404" if caido else None, "ts": iso(now), "desde": iso(now - dt.timedelta(hours=3)),
-        "version": "27.97" if "AlmacenRAVE" in s["url"] else "27.64" if "Sebachavez" in s["url"] else None, "actualizado": iso(now - dt.timedelta(days=i)),
+        "version": "27.97" if "AlmacenRAVE" in s["url"] else "27.64" if "Sebachavez" in s["url"] else "29.8" if "MovimientoInt" in s["url"] else None, "actualizado": iso(now - dt.timedelta(days=i)),
         "dias": {(now - dt.timedelta(days=d)).strftime("%Y-%m-%d"): [96, 90 if caido and d < 2 else 96] for d in range(20)}, "m": [[iso(now - dt.timedelta(minutes=15 * k)), 150 + k * 7 % 90] for k in range(40, 0, -1)]}
 clave = lambda u: u.split("//")[1].lower().rstrip("/")
 ESTADO = {"v": 1, "generado": iso(now), "sistemas": {clave(s["url"]): ent(s, i) for i, s in enumerate(sis)}}
@@ -69,6 +69,7 @@ with sync_playwright() as p:
         pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
         ver(pg.evaluate("S.resources.length") == len(sis) and antes == 9, modo + ": agrega los sistemas que faltan")
         ver(pg.evaluate("S.alerts.filter((a) => a.status === 'open').length") == 1, modo + ": una sola alerta por la caída")
+        ver(pg.evaluate("ultimaVB() === '27.97' && atrasada('27.64') && !atrasada('29.8') && !atrasada('3.8.2')"), modo + ": última versión VB")
         pg.fill("[data-filtra]", "taller"); ver(pg.locator("#sis-tabla tbody tr:visible").count() == 3, modo + ": filtro de sistemas")
         # vista previa y portal
         pg.evaluate("location.hash='#/cliente?id=c-sebachavez'"); pg.wait_for_timeout(250); pg.click("[data-act=cli-preview]"); pg.wait_for_timeout(200)

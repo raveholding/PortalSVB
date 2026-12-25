@@ -35,9 +35,10 @@ function aplicarVigilancia(r) {
 }
 
 const cmpVer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
-/* Última versión del Sistema VB publicada (los sistemas con numeración propia no se comparan) */
-const ultimaVB = () => Object.values(ESTADO.data?.sistemas || {}).map((x) => x.version).filter((v) => v && +v.split(".")[0] >= 26).sort(cmpVer).pop() || null;
-const atrasada = (v) => { const u = ultimaVB(); return !!(v && u && +v.split(".")[0] >= 26 && cmpVer(v, u) < 0); };
+/* La referencia es Almacén RAVE, donde sale primero cada versión del Sistema VB. Los sistemas con
+   numeración propia (otro número principal) no se comparan. */
+const ultimaVB = () => ESTADO.data?.sistemas["raveholding.github.io/almacenrave"]?.version || null;
+const atrasada = (v) => { const u = ultimaVB(); return !!(v && u && v.split(".")[0] === u.split(".")[0] && cmpVer(v, u) < 0); };
 const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asignar", demo: "Demos" };
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
 const SISTEMAS_VB = /*SISTEMAS*/[];
