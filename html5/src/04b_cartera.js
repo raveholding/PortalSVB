@@ -16,8 +16,15 @@ const PDV_FREE = "https://vincularbusiness.com.ar/gratis/usar";
 /* FREE no se cobra ni vence */
 const esFree = (s) => !!s && planOf(s)?.code === "FREE";
 const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por mes`;
-/* Suma el FREE a los portales que ya tenían sus planes cargados. No toca los demás ni sus precios. */
-function asegurarFree() { if (S.plans.length && !S.plans.some((p) => p.code === "FREE")) db.insert("plans", { ...PLANES_WEB[0], active: true }, { silent: true }); }
+/* Pone los planes de la web en los portales que todavía tenían los primeros abonos (Esencial y Pro + IA).
+   Agrega sólo los que faltan y no cambia precios ya editados. Los abonos viejos dejan de ofrecerse;
+   quien ya tiene uno lo conserva, con su precio y su vencimiento, hasta que se le cambie el plan. */
+const PLANES_VIEJOS = ["ESENCIAL", "PRO_IA"];
+function asegurarPlanes() {
+  if (!S.plans.length) return; const falta = PLANES_WEB.filter((p) => !S.plans.some((x) => x.id === p.id)), viejos = S.plans.filter((p) => p.active && PLANES_VIEJOS.includes(p.code));
+  const conWeb = S.plans.some((p) => p.id === "vb-base"); for (const p of falta) if (viejos.length || (conWeb && p.code === "FREE")) db.insert("plans", { ...p, active: true }, { silent: true });
+  for (const p of viejos) db.update("plans", p.id, { active: false }, { silent: true });
+}
 /* Tarjetas de planes con el período de pago, como en la web. pie(plan) = botón o aviso de cada una */
 function planesHtml({ actual = null, pie }) {
   const n = UI.periodo ?? 1, [, , d] = PERIODOS.find((x) => x[0] === n), L = S.plans.filter((p) => p.active).sort((a, b) => a.tier - b.tier);
@@ -34,7 +41,7 @@ function sumarMeses(d, n) {
   x.setUTCDate(Math.min(dd, ult)); return x.toISOString().slice(0, 10);
 }
 const SUB_EST = {
-  aldia: ["ok", "Al día"], prueba: ["info", "En prueba"], porvencer: ["warn", "Por vencer"], gracia: ["warn", "En gracia"], vencida: ["crit", "Vencido"],
+  aldia: ["ok", "Al día"], porvencer: ["warn", "Por vencer"], gracia: ["warn", "En gracia"], vencida: ["crit", "Vencido"],
   suspendida: ["crit", "Suspendido"], free: ["ok", "Gratis"], sinfecha: ["", "Sin vencimiento cargado"], sinplan: ["", "Sin plan"],
 };
 function subEstado(s) {
@@ -43,7 +50,7 @@ function subEstado(s) {
   if (s.status === "suspended") return { k: "suspendida", dias };
   if (esFree(s)) return { k: "free", dias: null };
   if (!s.vence) return { k: "sinfecha", dias: null };
-  return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : s.trial ? "prueba" : "aldia", dias };
+  return { k: dias < -GRACIA_DIAS ? "vencida" : dias < 0 ? "gracia" : dias <= 10 ? "porvencer" : "aldia", dias };
 }
 const enDias = (d) => d == null ? "" : d === 0 ? "hoy" : d === 1 ? "mañana" : d > 1 ? `en ${d} días` : d === -1 ? "ayer" : `hace ${-d} días`;
 const pagoInformado = (cid) => S.tickets.find((t) => t.clientId === cid && t.category === "facturacion" && t.subject.startsWith("Pago informado") && !["resolved", "closed"].includes(t.status));
@@ -51,9 +58,9 @@ const pagoInformado = (cid) => S.tickets.find((t) => t.clientId === cid && t.cat
 /* WhatsApp del cliente, con el aviso que corresponde a su etapa */
 const telWa = (p) => { const n = String(p || "").replace(/\D/g, "").replace(/^0+/, ""); return !n ? "" : n.startsWith("54") ? n : "549" + n; };
 function textoAviso(c, s) {
-  const e = subEstado(s), n = c.tradeName || c.legalName, que = s?.trial ? "la prueba gratis" : "el plan", f = fmt.date(s?.vence);
+  const e = subEstado(s), n = c.tradeName || c.legalName, que = "el plan", f = fmt.date(s?.vence);
   const cierre = " Podés avisar tu pago desde el portal: https://vincularbusiness.com.ar/portal/";
-  if (e.k === "porvencer" || e.k === "prueba") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Lo renovamos así seguís sin cortes?${cierre}`;
+  if (e.k === "porvencer") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} vence ${enDias(e.dias)} (${f}). ¿Lo renovamos así seguís sin cortes?${cierre}`;
   if (e.k === "gracia" || e.k === "vencida") return `Hola! Te escribimos de Vincular Business. ${que[0].toUpperCase() + que.slice(1)} de ${n} venció el ${f}. Tu sistema sigue funcionando y tus datos están guardados. ¿Coordinamos el pago para dejarlo al día?${cierre}`;
   if (e.k === "suspendida") return `Hola! Te escribimos de Vincular Business. El servicio de ${n} está suspendido y tus datos siguen guardados. ¿Coordinamos para reactivarlo?`;
   return `Hola! Te escribimos de Vincular Business por el sistema de ${n}.`;

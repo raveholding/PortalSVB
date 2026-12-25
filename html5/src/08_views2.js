@@ -303,7 +303,7 @@ function userForm(u = {}) {
 function portalRecomienda(c) {
   const code = "VB-" + String(c.id).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase();
   const name = c.tradeName || c.legalName;
-  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. Los primeros 14 días son gratis. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(S.settings.channels?.whatsapp || "5493874484132").replace(/\D/g, "")}`);
+  const share = encodeURIComponent(`Te recomiendo el Sistema Vincular Business: lo uso en ${name} para ventas, stock y facturación. Tiene un punto de venta FREE para empezar. Decí que venís de mi parte con el código ${code}. Escribiles: https://wa.me/${String(S.settings.channels?.whatsapp || "5493874484132").replace(/\D/g, "")}`);
   const aviso = encodeURIComponent(`Hola Vincular Business, les recomendé un negocio. Mi código es ${code}. El negocio es: `);
   return `<div class="card mb" style="padding:20px 24px;background:rgba(255,122,26,.06);box-shadow:inset 0 0 0 1px rgba(255,122,26,.25)">
     <div class="row between" style="flex-wrap:wrap;gap:14px"><div><b style="font-size:17px">Recomendá y ganá</b>

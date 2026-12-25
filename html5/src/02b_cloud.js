@@ -233,7 +233,7 @@ function applySnap(c, snap) {
 
 /* Lo que crea un cliente desde su portal lo completa el equipo líder: número correlativo del ticket y aviso por Telegram. */
 function pendientesDelPortal() {
-  if (Cloud.ready && Cloud.leader && Cloud.manager) asegurarFree();
+  if (Cloud.ready && Cloud.leader && Cloud.manager) asegurarPlanes();
   if (Cloud.ready && Cloud.manager) for (const n of S.notifications.filter((n) => n.kind === "alta")) { const u = S.users.find((u) => "alta:" + u.id === n.dedupe); if (u && !(u.entro >= n.at)) db.update("users", u.id, { entro: n.at }, { silent: true }); }
   if (!Cloud.ready || !Cloud.leader) return;
   for (const t of S.tickets.filter((t) => t.number == null).sort((a, b) => a.at.localeCompare(b.at))) db.update("tickets", t.id, { number: S.tickets.reduce((a, x) => Math.max(a, x.number || 0), 0) + 1 }, { silent: true });

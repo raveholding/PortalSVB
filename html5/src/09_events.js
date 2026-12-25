@@ -221,7 +221,7 @@ try {
     cloudBoot();
     setInterval(() => { if (Cloud.ready && Cloud.leader) { try { processExpirations(); } catch (e) { console.error(e); } } }, 60 * 60 * 1000);
   } else {
-    loadState(); asegurarFree();
+    loadState(); asegurarPlanes();
     try { processExpirations(); } catch (e) { console.error(e); }
     startMonitor();
     setInterval(() => { try { processExpirations(); } catch (e) { console.error(e); } }, 60 * 60 * 1000);
