@@ -111,7 +111,7 @@ with sync_playwright() as p:
         pg.click("[data-act=as-oir]"); ver("Escuchando" in pg.inner_text("#as-dock"), modo + ": micrófono"); pg.wait_for_timeout(400); ver("8 clientes" in pg.inner_text("#as-log") and pg.evaluate("__v.length") == 1, modo + ": contesta hablando"); foto(pg, modo + "-asistente-voz"); pg.evaluate("AS.open = false; asPintar()")
         # importar y reasignar sistemas
         pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); pg.evaluate("S.resources = S.resources.filter((r) => r.clientId); render()"); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
-        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 14, modo + ": agrega los sistemas que faltan")
+        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 15, modo + ": agrega los sistemas que faltan")
         ver(pg.evaluate("S.alerts.filter((a) => a.status === 'open').length") == 1, modo + ": una sola alerta por la caída")
         ver(pg.evaluate("ultimaVB() === '27.97' && atrasada('27.64') && !atrasada('29.8') && !atrasada('3.8.2')"), modo + ": última versión VB")
         pg.fill("[data-filtra]", "taller"); ver(pg.locator("#sis-tabla tbody tr:visible").count() == 3, modo + ": filtro de sistemas")
