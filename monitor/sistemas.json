@@ -16,7 +16,7 @@
   {"nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube"},
   {"nombre": "Nube Cannabismatica", "url": "https://ouvfubqmrixdbgjhzhiu.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-cannabismatica", "ver": "Base de datos en la nube"},
   {"nombre": "Nube SebaChavez", "url": "https://mkzygcblwurwfsytdzwx.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-sebachavez", "ver": "Base de datos en la nube"},
-  {"nombre": "Nube Punto de venta FREE", "url": "https://wjbykgiomwjgafhmfrpy.supabase.co", "grupo": "propio", "tipo": "nube"},
+  {"nombre": "Nube Punto de venta FREE", "url": "https://wjbykgiomwjgafhmfrpy.supabase.co", "grupo": "propio", "tipo": "nube", "latido": {"ruta": "/rest/v1/free_users?select=id&limit=1", "clave": "sb_publishable_d0thY8ve2Lldb-Y8mR6ilg_mzNPO_0W"}},
   {"nombre": "Nube RAVE Holding", "url": "https://rdvwrrroerxikfqvpgnh.supabase.co", "grupo": "propio", "tipo": "nube"},
   {"nombre": "Demo Mostrador", "url": "https://raveholding.github.io/VB-Demo-mostrador/", "grupo": "demo"},
   {"nombre": "Demo Ropa y accesorios", "url": "https://raveholding.github.io/VB-Demo-Ropa.Accesorios/", "grupo": "demo"},

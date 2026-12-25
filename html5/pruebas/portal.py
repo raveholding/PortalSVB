@@ -169,6 +169,16 @@ with sync_playwright() as p:
         ver(w_.evaluate("(() => { const s = activeSub('c1'); return s.planId === 'p2' && subPrice(s) === 80000 && s.vence === '2027-01-28'; })()"), "nube: el cliente conserva su plan, precio y vencimiento")
         w_.evaluate("A['sub-editar']({ dataset: { id: 's1' } })"); w_.wait_for_timeout(100); o_ = w_.evaluate("[...document.querySelectorAll('[name=planId] option')].map((x) => x.textContent.replace(/\\s/g, ' '))"); ver([x.split(" ·")[0] for x in o_] == ["FREE", "Base", "Crecer", "Pro", "Total", "Abono Pro + IA"] and "anterior" in o_[-1], f"nube: lista de planes al editar {o_}")
         w_.select_option("[name=planId]", "vb-pro"); w_.click(".modal-f .primary"); w_.wait_for_timeout(900); ver(w_.evaluate("(() => { const s = __D['svbd_subscriptions/s1']; return s.planId === 'vb-pro' && s.vence === '2027-01-28'; })()"), "nube: se lo cambia a Pro y sigue el vencimiento"); n_ = w_.evaluate("S.audit.length"); w_.evaluate("asegurarPlanes()"); ver(w_.evaluate("S.audit.length") == n_, "no se repite")
+        # auditoría: aguanta el orden de campos de la nube y dos equipos a la vez; detecta cambios y faltantes
+        a_ = pagina(1280, 860, "", FB % (json.dumps(V), "vincularbusiness@gmail.com", "true")); a_.wait_for_timeout(2600)
+        r_ = a_.evaluate("""(() => { const c = S.clients[0], out = []; db.update('clients', c.id, { phone: '1', address: 'z' }); const base = JSON.stringify(S.audit); const v = () => verifyAudit();
+          const inv = (x) => Array.isArray(x) ? x.map(inv) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().reverse().map((k) => [k, inv(x[k])])) : x;
+          S.audit = inv(JSON.parse(base)); out.push(v().ok);
+          const rama = S.audit.at(-1), corte = S.audit.slice(0, -1); S.audit = corte; audit('LOGIN', 'users', 'otro', null, { b: 1, a: 2 }); S.audit.push(rama); out.push(v().ok);
+          S.audit = JSON.parse(base); S.audit.at(-1).newData.phone = '999'; out.push(v().reason);
+          S.audit = JSON.parse(base); S.audit.splice(-2, 1); out.push(v().reason);
+          S.audit = JSON.parse(base).map(({ v, ...e }) => e); out.push(v().ok, v().antiguos > 0); S.audit = JSON.parse(base); return out; })()""")
+        ver(r_ == [True, True, "Contenido alterado", "Falta el evento anterior", True, True], f"auditoría: comprobaciones {r_}"); a_.close()
         # corte de internet al entrar: nunca se carga lo inicial encima de lo guardado
         SM = {k: v for k, v in V.items() if k != "svb_meta/main"}; fb_ = lambda d: FB % (json.dumps(d), "vincularbusiness@gmail.com", "true")
         for caso, datos, js in (("falla la lectura", V, fb_(V).replace("getDoc: async (p) => snap(p)", "getDoc: async (p) => { if (p === 'svb_meta/main') throw new Error('offline'); return snap(p); }")),

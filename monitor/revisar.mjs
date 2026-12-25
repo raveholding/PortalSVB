@@ -24,6 +24,11 @@ async function pedir(s) {
     return { ok: true, http: r.status, lat, error: null };
   } catch (e) { return { ok: false, http: null, lat: null, error: e.name === "TimeoutError" ? "No respondió a tiempo" : "No responde" }; }
 }
+// Las bases gratuitas se pausan tras una semana sin uso: una consulta mínima (con la clave pública, sin leer datos) las mantiene activas.
+export async function latido(s) {
+  if (!s.latido) return null;
+  try { const r = await fetch(s.url + s.latido.ruta, { headers: { apikey: s.latido.clave }, signal: AbortSignal.timeout(LIMITE) }); return r.status; } catch { return 0; }
+}
 async function revisar(s) {
   let r;
   for (let i = 0; i < INTENTOS; i++) { r = await pedir(s); if (r.ok) break; if (i < INTENTOS - 1) await dormir(ESPERA_REINTENTO); }
@@ -74,6 +79,7 @@ async function main([antes, despues]) {
       if (!e.vts || Date.now() - Date.parse(e.vts) > 55 * 60e3) { const v = await version(s); if (v) Object.assign(e, v, { version: v.version ?? e.version, vts: e.ts }); }
       sistemas[k] = { nombre: s.nombre, url: s.url, grupo: s.grupo, tipo: s.tipo ?? "web", ...e };
       console.log(`${e.ok ? "ok   " : "CAÍDO"} ${s.nombre} · ${e.http ?? "-"} · ${e.lat ?? "-"} ms${e.version ? " · V" + e.version : ""}`);
+      if (s.latido) { const h = await latido(s); console.log(`      ${h === 200 ? "uso registrado" : "SIN USO REGISTRADO"} · ${s.nombre} · ${h}`); }
       if (p && p.ok && !e.ok) await avisar(`🔴 ${s.nombre} no funciona\n${e.error} · ${s.url}`);
       if (p && !p.ok && e.ok) await avisar(`✅ ${s.nombre} volvió a funcionar`);
     }

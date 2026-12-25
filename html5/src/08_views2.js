@@ -255,7 +255,7 @@ function viewAudit() {
     `<select class="in" style="width:auto" data-act-change="audit-filter">${opts([["", "Todas las entidades"], ...tables.map((t) => [t, TABLE_LABEL[t] ?? t])], f)}</select>${btn("Exportar CSV", "audit-csv", { ic: "download" })}`) +
   `<div class="card row mb" style="padding:16px 20px;box-shadow:inset 0 0 0 1px ${v.ok ? "rgba(34,227,155,.3)" : "rgba(255,77,106,.45)"}">
     <span class="${v.ok ? "t-ok" : "t-crit"}" style="width:30px">${icon("shield")}</span>
-    <div><div class="b ${v.ok ? "t-ok" : "t-crit"}">${v.ok ? "Integridad verificada" : `Cadena rota en el evento #${v.id}`}</div><div class="xs muted">${v.ok ? `${fmt.num(v.count)} eventos recalculados sin diferencias.` : v.reason}</div></div>
+    <div><div class="b ${v.ok ? "t-ok" : "t-crit"}">${v.ok ? "Integridad verificada" : `Problema en el evento #${v.id}`}</div><div class="xs muted">${v.ok ? `${fmt.num(v.count - v.antiguos)} eventos recalculados sin diferencias.${v.antiguos ? ` ${fmt.num(v.antiguos)} anteriores a esta versión: están todos, pero su contenido no se puede recalcular.` : ""}` : v.reason}</div></div>
     ${btn("Verificar ahora", "audit-verify", { sm: true, tone: "ghost" }).replace('class="btn', 'style="margin-left:auto" class="btn')}</div>` +
   card(`Eventos (${ev.length}${ev.length === 300 ? "+" : ""})`, auditTable(ev));
 }

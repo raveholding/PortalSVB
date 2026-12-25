@@ -144,22 +144,28 @@ function audit(action, table, recordId, oldData, newData, amount = null, method 
     action, table, recordId: recordId ?? null,
     changed: oldData && newData ? Object.keys(newData).filter((k) => JSON.stringify(newData[k]) !== JSON.stringify(oldData[k])) : null,
     oldData: oldData ?? null, newData: newData ?? null, amount, method,
-    ua: navigator.userAgent.slice(0, 120), prev,
+    ua: navigator.userAgent.slice(0, 120), prev, v: 2,
   };
   ev.hash = SHA.hex(prev + "|" + auditPayload(ev));
   S.audit.push(ev);
 }
+/* La nube devuelve los campos en otro orden: desde la versión 2 la huella se calcula con los campos ordenados, así da igual en cualquier equipo. */
+const ordenado = (x) => Array.isArray(x) ? x.map(ordenado) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, ordenado(x[k])])) : x;
 function auditPayload(e) {
-  return JSON.stringify([e.id, e.ts, e.actorId, e.actorRole, e.action, e.table, e.recordId, e.oldData, e.newData, e.amount, e.method]);
+  const d = [e.id, e.ts, e.actorId, e.actorRole, e.action, e.table, e.recordId, e.oldData, e.newData, e.amount, e.method];
+  return JSON.stringify(e.v >= 2 ? [e.v, ...ordenado(JSON.parse(JSON.stringify(d)))] : d);
 }
+/* Cada evento apunta a uno que existe. Dos equipos a la vez abren dos ramas: es normal, no es una alteración.
+   Los eventos de antes de la versión 2 que ya pasaron por la nube no se pueden recalcular: se comprueba que no falte ninguno y se informan aparte. */
 function verifyAudit() {
-  let prev = "";
+  const hay = new Set(S.audit.map((e) => e.hash)); let antiguos = 0;
   for (const e of S.audit) {
-    if (e.prev !== prev) return { ok: false, id: e.id, reason: "Eslabón faltante o reordenado" };
-    if (SHA.hex(prev + "|" + auditPayload(e)) !== e.hash) return { ok: false, id: e.id, reason: "Contenido alterado" };
-    prev = e.hash;
+    if (e.prev && !hay.has(e.prev)) return { ok: false, id: e.id, reason: "Falta el evento anterior" };
+    if (SHA.hex(e.prev + "|" + auditPayload(e)) === e.hash) continue;
+    if (e.v >= 2) return { ok: false, id: e.id, reason: "Contenido alterado" };
+    antiguos++;
   }
-  return { ok: true, count: S.audit.length };
+  return { ok: true, count: S.audit.length, antiguos };
 }
 
 const db = {

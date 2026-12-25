@@ -126,7 +126,7 @@ const A = {
   "portal-upgrade": async (el) => { const c = await ask("¿Algún comentario para tu ejecutivo? (opcional)", { input: true, title: "Solicitar cambio de plan", ok: "Enviar solicitud" }); if (c == null) return; run(() => requestUpgrade(el.dataset.id, `Período de pago: ${PERIODOS.find((x) => x[0] === (UI.periodo ?? 1))[1]}.${c ? " " + c : ""}`), "Solicitud enviada. Te contactamos en breve."); },
 
   /* auditoría */
-  "audit-verify": () => { const v = verifyAudit(); toast(v.ok ? `Cadena íntegra: ${v.count} eventos` : `Cadena rota en #${v.id}: ${v.reason}`, v.ok ? "ok" : "err"); render(); },
+  "audit-verify": () => { const v = verifyAudit(); toast(v.ok ? `Registro completo: ${v.count} eventos` : `Problema en el evento #${v.id}: ${v.reason}`, v.ok ? "ok" : "err"); render(); },
   "audit-csv": () => {
     const rows = [["id", "fecha", "usuario", "rol", "accion", "entidad", "registro", "campos", "monto", "metodo", "hash"], ...S.audit.map((e) => [e.id, e.ts, e.actorName, e.actorRole, e.action, e.table, e.recordId ?? "", (e.changed ?? []).join("|"), e.amount ?? "", e.method ?? "", e.hash])];
     downloadText(`auditoria-svb-${todayISO()}.csv`, "﻿" + rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\n"), "text/csv");
