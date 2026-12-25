@@ -40,10 +40,10 @@ const icon = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="non
 const pill = (tone, label, dot = false) => `<span class="pill ${tone} ${dot ? "dot" : ""}">${esc(label)}</span>`;
 const mapPill = (map, v, dot = true) => { const [t, l] = map[v] ?? ["", v]; return pill(t, l, dot); };
 const sdot = (tone, pulse = false) => `<span class="sdot ${pulse ? "pulse" : ""} t-${tone || "subtle"}" style="${tone ? "" : "color:var(--fg-subtle)"}"></span>`;
-const kpi = (label, value, hint = "", tone = "") => `<div class="card kpi ${tone}"><div class="l">${esc(label)}</div><div class="v">${value}</div>${hint ? `<div class="h">${hint}</div>` : ""}</div>`;
+const kpi = (label, value, hint = "", tone = "") => `<div class="card kpi ${tone}">${feKw(label) ? `<span class="ki">${feKw(label)}</span>` : ""}<div class="l">${esc(label)}</div><div class="v">${value}</div>${hint ? `<div class="h">${hint}</div>` : ""}</div>`;
 const card = (title, body, { sub = "", action = "", cls = "", pad = false } = {}) =>
-  `<div class="card ${cls}"><div class="card-h"><div><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div>${action}</div>${pad ? `<div class="card-b">${body}</div>` : body}</div>`;
-const ph = (eyebrow, title, sub, actions = "") => `<div class="ph"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="actions">${actions}</div></div>`;
+  `<div class="card ${cls}"><div class="card-h"><div><h3>${feKw(title) ? `<span class="ci">${feKw(title)}</span>` : ""}<span>${title}</span></h3>${sub ? `<p>${sub}</p>` : ""}</div>${action}</div>${pad ? `<div class="card-b">${body}</div>` : body}</div>`;
+const ph = (eyebrow, title, sub, actions = "") => `<div class="ph"><div class="ph-t"><span class="ph-i">${fe(IC[isPortalUser() || UI.preview ? "inicio" : route()] || "📊")}</span><div>${/</.test(eyebrow) ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div></div><div class="actions">${actions}</div></div>`;
 const bar = (pct, tone) => `<div class="bar"><i style="width:${clamp(pct, 0, 100)}%;--c:var(--${tone || (pct >= 100 ? "ok" : pct >= 60 ? "brand" : pct >= 30 ? "warn" : "crit")})"></i></div>`;
 const table = (heads, rows, empty = "Sin registros") => `<div class="tw"><table><thead><tr>${heads.map((h) => `<th class="${h.startsWith(">") ? "right" : ""}">${esc(h.replace(/^>/, ""))}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.join("") : `<tr><td colspan="${heads.length}" class="empty">${empty}</td></tr>`}</tbody></table></div>`;
 const field = (label, input, hint = "", cls = "") => `<label class="field ${cls}"><span>${label}</span>${input}${hint ? `<small>${hint}</small>` : ""}</label>`;
@@ -102,6 +102,7 @@ const ROUTES = [
   { id: "monitor", label: "Sistemas", ic: "monitor", perm: "monitor.read", g: "Sistemas" },
   { id: "cobros", label: "Vencimientos y cobros", ic: "crm", perm: "crm.read", g: "Finanzas" },
   { id: "caja", label: "Caja", ic: "pos", perm: "pos.operate", g: "Finanzas" },
+  { id: "recibos", label: "Recibos", ic: "print", perm: "crm.read", g: "Finanzas" },
   { id: "documentos", label: "Contratos", ic: "docs", perm: "docs.read", g: "Finanzas" },
   { id: "crm", label: "Planes y ventas", ic: "spark", perm: "crm.read", g: "Finanzas" },
   { id: "rrhh", label: "Equipo", ic: "hr", perm: "hr.read", g: "Empresa" },
@@ -137,43 +138,29 @@ function render() {
   let r = route();
   const def = ROUTES.find((x) => x.id === r);
   if (r !== "plan" && (!def || (def.perm && !can(def.perm)))) r = r !== "plan" && def && def.perm && lockedByLicense(def.perm) ? "plan" : "dashboard";
-  const views = { plan: viewPlan, dashboard: viewDashboard, clientes: viewClientes, cliente: viewCliente, cobros: viewCobros, monitor: viewMonitor, documentos: viewDocs, crm: viewCrm, caja: viewCaja, rrhh: viewHr, cms: viewCms, soporte: viewSupport, atencion: viewInbox, auditoria: viewAudit, ajustes: viewSettings };
+  const views = { plan: viewPlan, dashboard: viewDashboard, clientes: viewClientes, cliente: viewCliente, cobros: viewCobros, recibos: viewRecibos, monitor: viewMonitor, documentos: viewDocs, crm: viewCrm, caja: viewCaja, rrhh: viewHr, cms: viewCms, soporte: viewSupport, atencion: viewInbox, auditoria: viewAudit, ajustes: viewSettings };
   const k = kpis();
-  let grupo = "";
   const activa = r === "cliente" ? "clientes" : r;
-  const nav = ROUTES.filter((x) => !x.oculta && (!x.perm || can(x.perm) || lockedByLicense(x.perm))).map((x) => {
-    const tit = x.g && x.g !== grupo ? `<div class="g">${x.g}</div>` : ""; grupo = x.g;
-    if (x.perm && lockedByLicense(x.perm)) return tit + `<a href="#/plan" aria-label="${esc(x.label)} (bloqueado: mejorar plan)" style="opacity:.6">${icon(x.ic)}<span>${x.label}</span>${icon("lock", "")}</a>`;
-    const badge = x.id === "monitor" ? k.openAlerts : x.id === "soporte" ? k.openTickets : x.id === "atencion" ? inboxUnread() : 0;
-    return tit + `<a href="#/${x.id}" class="${x.id === activa ? "active" : ""}">${icon(x.ic)}<span>${x.label}</span>${badge ? `<span class="badge" data-badge="${x.id}">${badge}</span>` : ""}</a>`;
-  }).join("");
-  const unread = S.notifications.filter((n) => !n.read).length;
-  const scroll = window.scrollY;
+  const items = ROUTES.filter((x) => !x.oculta && (!x.perm || can(x.perm) || lockedByLicense(x.perm))).map((x) => {
+    const candado = !!x.perm && lockedByLicense(x.perm);
+    return { id: x.id, label: x.label, g: x.g, candado, activo: !candado && x.id === activa, attr: `href="#/${candado ? "plan" : x.id}"`, badge: candado ? 0 : x.id === "monitor" ? k.openAlerts : x.id === "soporte" ? k.openTickets : x.id === "atencion" ? inboxUnread() : 0 };
+  });
+  const unread = S.notifications.filter((n) => !n.read).length, caidos = k.resCount.down || 0;
+  const scroll = window.scrollY, navScroll = $("#side .nav")?.scrollTop || 0;
   const prevMain = $("#view");
   const sameRoute = prevMain && prevMain.dataset.route === r;
   root.innerHTML = `<div class="app">
-    <aside class="side" id="side">
-      <div class="logo"><div class="logo-mark">VB</div><div><b>Vincular Business</b><span>Portal y monitoreo</span></div></div>
-      <nav class="nav">${nav}</nav>
-      <div class="side-user"><div class="avatar">${esc(u.name[0])}</div><div class="grow"><b>${esc(u.name)}</b><small>${ROLES[u.role]}</small></div><button class="iconbtn" data-act="logout" aria-label="Cerrar sesión">${icon("logout")}</button></div>
-      <div class="side-foot">Desarrollado por ${DEV.name} · ${DEV.wa}</div>
-    </aside>
+    ${vbLateral({ marca: "Vincular Business", sub: "Portal y monitoreo", items, u, rol: ROLES[u.role], salir: true, principal: can("billing.manage") ? { act: "cobrar", t: "Registrar cobro", ic: "💳", k: "F1" } : null,
+      publico: `<a class="p" href="#/contacto">${fe("💬")}Página de atención</a>` })}
     <div class="main">
-      <header class="top">
-        <button class="iconbtn menu-toggle" data-act="menu" aria-label="Menú">${icon("menu")}</button>
-        <div class="search">${icon("search")}<input id="gsearch" placeholder="Buscar clientes, contratos, comprobantes…" aria-label="Buscar" value="${esc(UI.search)}" autocomplete="off"></div>
-        <div class="top-right">
-          ${cloudBadge()}
-          <button class="iconbtn" data-act="palette" title="Ir a… (Ctrl+K)">${icon("cmd")}</button>
-          <button class="iconbtn" data-act="theme" title="Tema claro / oscuro">${icon(themeIsLight() ? "moon" : "sun")}</button>
-          ${installBtn()}
-          <button class="iconbtn" data-act="notif" aria-label="Notificaciones">${icon("bell")}${unread ? '<span class="dot"></span>' : ""}</button>
-          
-        </div>
-      </header>
+      ${vbSuperior({ nombre: S.settings.company || "Vincular Business", avisos: unread,
+        chips: cloudBadge() + (can("monitor.read") && k.resTotal ? `<a class="chip ${caidos ? "crit" : k.resOk ? "ok" : ""}" href="#/monitor">${caidos ? `${caidos} sin funcionar` : `${k.resOk} de ${k.resTotal} sistemas bien`}</a>` : ""),
+        buscar: `<label class="search">${fe("🔍")}<input id="gsearch" placeholder="Buscar en todo…" aria-label="Buscar clientes, contratos y comprobantes" value="${esc(UI.search)}" autocomplete="off"><kbd>Ctrl K</kbd></label>`,
+        publico: `<a class="ib solo-pc opt" href="${VB_SITIO}" target="_blank" rel="noopener" aria-label="Sitio de Vincular Business" title="Sitio web">${fe("🌐")}</a>` })}
       <main class="content" id="view" data-route="${r}">${UI.search ? viewSearch() : views[r]()}</main>
     </div>
-  <nav class="bbar" aria-label="Accesos principales">${[["dashboard", "Inicio", "dashboard"], ["clientes", "Clientes", "hr"], ["monitor", "Sistemas", "monitor"], ["cobros", "Cobros", "crm"], ["soporte", "Soporte", "tickets"]].filter(([id]) => { const x = ROUTES.find((q) => q.id === id); return !x.perm || can(x.perm); }).map(([id, l, ic]) => { const n = id === "monitor" ? k.openAlerts : id === "soporte" ? k.openTickets : 0; return `<a href="#/${id}" class="${id === activa ? "on" : ""}">${icon(ic)}<span>${l}</span>${n ? `<span class="badge">${n}</span>` : ""}</a>`; }).join("")}</nav></div>${UI.notifOpen ? viewNotifications() : ""}`;
+  ${vbAbajo([["dashboard", "Inicio"], ["clientes", "Clientes"], ["monitor", "Sistemas"], ["cobros", "Cobros"], ["soporte", "Soporte"]].filter(([id]) => { const x = ROUTES.find((q) => q.id === id); return !x.perm || can(x.perm); }).map(([id, l]) => [id, l, id === activa, `href="#/${id}"`, id === "monitor" ? k.openAlerts : id === "soporte" ? k.openTickets : 0]))}</div>${UI.notifOpen ? viewNotifications() : ""}`;
+  { const n = $("#side .nav"); if (n) n.scrollTop = navScroll; }
   if (sameRoute) window.scrollTo(0, scroll);
   afterRender();
 }
@@ -182,8 +169,8 @@ function updateBadges() {
   const set = (id, v) => { const el = $(`[data-badge="${id}"]`); if (el) el.textContent = v; };
   set("monitor", k.openAlerts); set("soporte", k.openTickets); set("atencion", inboxUnread());
 }
-const afterHooks = [];
-function afterRender() { while (afterHooks.length) { try { afterHooks.shift()(); } catch (e) { console.error(e); } } }
+const afterHooks = [], VB_SITIO = "https://vincularbusiness.com.ar/";
+function afterRender() { try { window.vbtRefresh && vbtRefresh(); window.asPintar && asPintar(); } catch (e) { console.error(e); } while (afterHooks.length) { try { afterHooks.shift()(); } catch (e) { console.error(e); } } }
 
 /* Gráfico de líneas en canvas (sin librerías) */
 function drawChart(canvas, data, { key, warn, crit, unit, max, color = "#FF7A1A" }) {

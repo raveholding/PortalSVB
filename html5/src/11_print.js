@@ -45,6 +45,12 @@ table{width:100%;border-collapse:collapse}
 .tk .total td{font-size:15px;font-weight:800;padding-top:4px}
 .tk .c{text-align:center}
 .tk .anulado{margin:8px 0;padding:6px;border:2px solid #b42318;color:#b42318;font-weight:800;text-align:center}
+/* tamaño del papel: 80 mm (por defecto), 58 mm u hoja A4 */
+body.p58 .tk{width:54mm;padding:3mm 1mm;font-size:9.5px}body.p58 .tk .total td{font-size:12.5px}body.p58 .tk .marca svg{width:32px;height:32px}
+body.pa4 .tk{width:150mm;padding:18mm 0;font-size:15px}body.pa4 .tk .total td{font-size:21px}body.pa4 .tk .marca svg{width:62px;height:62px}body.pa4 .tk .marca b{font-size:22px}body.pa4 .tk .marca span{font-size:13px}
+.barra select,.barra a{font:700 13px Manrope,Arial,sans-serif;padding:9px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;color:#111;text-decoration:none}.barra a{background:#25D366;border-color:#25D366;color:#06270f}
+@media screen and (max-width:640px){.barra{flex-wrap:wrap}body.pa4 .tk{width:auto;margin:0 16px;padding:10mm 0;font-size:14px}}
+.lista td{overflow-wrap:anywhere}.lista tr{break-inside:avoid}.lista thead{display:table-header-group}
 .tk .gracias{margin-top:6px;font-weight:700}
 /* tarjetas 85 × 55 mm */
 .hoja-t{display:flex;flex-wrap:wrap;gap:6mm;justify-content:center;padding:10mm}
@@ -60,10 +66,11 @@ table{width:100%;border-collapse:collapse}
 .tj.dorso svg{width:20mm;height:20mm}.tj.dorso b{display:block;margin-top:2mm;font-size:13px}.tj.dorso span{font-size:8.5px;font-weight:600}
 `;
 
-function vbAbrir(titulo, cuerpo, { ancho = 900 } = {}) {
-  const html = `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+const PAPEL = () => { try { return ["p80", "p58", "pa4"].find((x) => x === localStorage.getItem("svb_papel")) || "p80"; } catch { return "p80"; } };
+function vbAbrir(titulo, cuerpo, { ancho = 900, papel = false, wa = "" } = {}) {
+  const html = `<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8">${papel ? '<meta name="viewport" content="width=device-width, initial-scale=1">' : ""}<title>${esc(titulo)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>${VB_CSS}</style></head><body><div class="barra"><button onclick="print()">Imprimir o guardar en PDF</button></div>${cuerpo}</body></html>`;
+<style>${VB_CSS}</style></head><body class="${papel ? PAPEL() : ""}"><div class="barra"><button onclick="print()">Imprimir o guardar en PDF</button>${papel ? `<select aria-label="Tamaño del papel" onchange="document.body.className=this.value;try{localStorage.setItem('svb_papel',this.value)}catch(e){}">${opts([["p80", "Ticket 80 mm"], ["p58", "Ticket 58 mm"], ["pa4", "Hoja A4"]], PAPEL())}</select>` : ""}${wa ? `<a href="${esc(wa)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>` : ""}</div>${cuerpo}</body></html>`;
   let w = null;
   try { w = window.open("", "_blank", `width=${ancho},height=900`); } catch { w = null; }
   if (w && w.document) { w.document.write(html); w.document.close(); }
@@ -100,9 +107,28 @@ printDocument = function (id) {
       <tr><td>CAE</td><td class="r">${d.cae ? esc(d.cae) : "Comprobante interno"}</td></tr></table><hr>
     <div class="c gracias">${d.type === "deposit_receipt" ? "Recibo de seña: se descuenta del comprobante final." : "¡Gracias por elegirnos!"}</div>
     <div class="c sm mut">Soporte: ${VB_WEB}</div></div>`;
-  vbAbrir(docLabel(d), cuerpo, { ancho: 420 });
+  vbAbrir(docLabel(d), cuerpo, { ancho: 480, papel: true, wa: isPortalUser() || UI.preview ? "" : waRecibo(id, true) });
   audit("PRINT", "documents", id, null, { label: docLabel(d) }); save();
 };
+
+/* Recibo por WhatsApp: se abre el chat con el texto listo; lo manda la persona */
+function waRecibo(id, callado) {
+  const d = db.get("documents", id), c = d.clientId && db.get("clients", d.clientId), tel = telWa(c?.phone);
+  if (!tel) { if (!callado) toast("Ese cliente no tiene teléfono cargado", "warn"); return ""; }
+  return waLink(tel, `Hola! Te pasamos tu comprobante de ${vbEmpresa()}.\n\n${docLabel(d)} · ${fmt.date(d.issuedAt)}\n${d.items.map((i) => `${i.desc}: ${fmt.money(r2(i.qty * i.price), true)}`).join("\n")}\nTotal: ${fmt.money(d.total, true)}\n\nTambién lo tenés en tu portal: https://vincularbusiness.com.ar/portal/\n¡Gracias!`);
+}
+function reciboListo(id) {
+  const d = db.get("documents", id), wa = waRecibo(id, true);
+  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Enviar por WhatsApp</a>` : ""}${btn("Imprimir", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
+}
+/* Todos los comprobantes emitidos */
+function viewRecibos() {
+  const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), mes = L.filter((d) => d.status !== "voided" && d.issuedAt.slice(0, 7) === monthKey());
+  const medio = (d) => [...new Set(S.movements.filter((m) => m.documentId === d.id && !m.reversesId).map((m) => METHODS[m.method]))].join(" y ") || "—";
+  return ph("Recibos", "Recibos", "Imprimí o mandá por WhatsApp cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") +
+  `<div class="grid g4 mb">${kpi("Comprobantes del mes", mes.length)}${kpi("Total del mes", fmt.money(mes.reduce((a, d) => a + (d.type === "credit_note" ? -d.total : d.total), 0)))}${kpi("Anulados", L.filter((d) => d.status === "voided").length)}${kpi("Emitidos en total", L.length)}</div>
+  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${fmt.date(d.issuedAt)}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
+}
 
 /* ───── 2. Ficha del cliente ───── */
 function printClientFicha(id) {

@@ -17,6 +17,7 @@ Plataforma SaaS multi-tenant de **Vincular Business** (software a medida e IA) �
 ## Portal v3 (`index.html`)
 
 - **Equipo:** Resumen con lo pendiente, Clientes con semáforo, ficha completa, Vencimientos y cobros, Sistemas de clientes, propios y demos.
+- **Esencia Vincular Business (v3.3):** barras lateral, superior y de celular (`06b_barras.js`), íconos a color (`06a_iconos.js`), listas con orden, filtros, columnas, fecha y exportación (`12_tablas.js`), asistente por texto y voz (`13_asistente.js`), estilo (`01e_vb.css`) y pantalla Recibos con ticket de 80 mm, 58 mm u hoja A4 (`11_print.js`).
 - **Cliente:** Inicio, Mi sistema, Pagos, Soporte y Mi plan. El equipo lo puede ver con «Ver como cliente».
 - **Vigilancia 24/7:** la función `monitor` de Supabase (proyecto raveholding, tarea `vb-monitor`) revisa cada 15 minutos los sistemas de `monitor/sistemas.json`. `.github/workflows/monitor.yml` queda como respaldo. Para recibir avisos por Telegram, cargar los secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el repositorio.
 - **Agregar un sistema a la vigilancia:** sumar su dirección a `monitor/sistemas.json` y volver a compilar (`cd html5 && npm run build`).

@@ -26,7 +26,7 @@ const fmt = {
   money: (v, dec = false) => v == null || isNaN(v) ? "—" : new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 }).format(v),
   num: (v) => v == null ? "—" : new Intl.NumberFormat("es-AR").format(v),
   date: (v) => v ? new Date(v.length === 10 ? v + "T12:00:00" : v).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—",
-  dt: (v) => v ? new Date(v).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—",
+  dt: (v) => v ? new Date(v).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—",
   rel(v) {
     if (!v) return "nunca";
     const s = Math.round((Date.now() - new Date(v).getTime()) / 1000);

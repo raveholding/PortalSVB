@@ -28,6 +28,11 @@ const A = {
     audit("SYSTEM_INIT", "system", null, null, { company: S.settings.company, reset: true }); saveNow(); startMonitor(); location.hash = ""; render(); toast("Portal reiniciado: ingresá como Vincular Business"); },
   logout: () => { audit("LOGOUT", "users", currentUser()?.id, null, null); S.session.userId = null; UI.notifOpen = false; saveNow(); render(); },
   menu: () => $("#side")?.classList.toggle("open"),
+  "menu-fijar": () => { MENU.poner("plegado", !menuPlegado()); document.activeElement?.blur?.(); render(); },
+  "menu-grupo": (el) => { const c = MENU.leer("cerrados", []), g = el.dataset.id, ab = el.getAttribute("aria-expanded") === "true"; MENU.poner("cerrados", ab ? c.concat(g) : c.filter((x) => x !== g)); el.setAttribute("aria-expanded", String(!ab)); el.nextElementSibling.hidden = ab; },
+  cobrar: () => { const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c))); if (!L.length) { toast("Primero cargale un plan a un cliente", "warn"); location.hash = "#/cobros"; return; }
+    openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(subPrice(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => { const id = formData(f).sub; setTimeout(() => A["sub-pago"]({ dataset: { id } }), 30); } }); },
+  "doc-wa": (el) => { const u = waRecibo(el.dataset.id); if (u) window.open(u, "_blank", "noopener"); },
   notif: () => { UI.notifOpen = !UI.notifOpen; render(); },
   "notif-read": () => { S.notifications.forEach((n) => n.read = true); save(); render(); },
   "notif-go": () => { S.notifications.forEach((n) => n.read = true); UI.notifOpen = false; save(); setTimeout(render, 0); },
@@ -195,8 +200,13 @@ document.addEventListener("submit", (ev) => {
     run(() => createTicket(formData(f)), (t) => `Recibimos tu pedido. Seguilo desde Soporte.`);
   }
 });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "F1" && !ev.ctrlKey && !ev.altKey && currentUser() && !isPortalUser() && !UI.preview && can("billing.manage") && !$("#modal-root").innerHTML && !$("#dialog-root").innerHTML) { ev.preventDefault(); A.cobrar(); }
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.('a[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); }
+  if (ev.key === "Escape") $("#side")?.classList.remove("open");
+});
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#dialog-root").innerHTML && $("#modal-root").innerHTML) closeModal(); });
-window.addEventListener("hashchange", () => { UI.search = ""; UI.notifOpen = false; UI.preview = null; $("#side")?.classList.remove("open"); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { window.vbtCerrar && vbtCerrar(); UI.search = ""; UI.notifOpen = false; UI.preview = null; $("#side")?.classList.remove("open"); render(); window.scrollTo(0, 0); });
 window.addEventListener("resize", () => { if (route() === "monitor" && !isPortalUser()) rerenderIf(["monitor"], true); });
 window.addEventListener("storage", (e) => { if (!(typeof Cloud !== "undefined" && Cloud.on) && e.key === APP_KEY && e.newValue) { S = JSON.parse(e.newValue); render(); } });
 

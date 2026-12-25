@@ -3,9 +3,9 @@
 const fs = require("fs"), path = require("path"), esbuild = require("esbuild");
 const src = (f) => fs.readFileSync(path.join(__dirname, "src", f), "utf8");
 const head = src("01_head.html").replace("<!--GUARD-->", src("00_guard.html"))
-  .replace("</style>", src("01c_style.css") + src("01d_v3.css") + "</style>")
-  .replace('<meta name="theme-color" content="#07090D">', '<meta name="theme-color" content="#07090D">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="SVB">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<link rel="preconnect" href="https://firestore.googleapis.com">\n<link rel="preconnect" href="https://www.gstatic.com">');
-const parts = ["02_core.js", "02b_cloud.js", "03_seed.js", "04_logic.js", "04b_cartera.js", "05_monitor.js", "05b_estado.js", "06_ui.js", "07_views1.js", "08_views2.js", "09_events.js", "07b_panel.js", "08b_portal.js", "10_cloudui.js", "11_print.js"].map(src);
+  .replace("</style>", src("01c_style.css") + src("01d_v3.css") + src("01e_vb.css") + "</style>")
+  .replace('<meta name="theme-color" content="#07090D">', '<meta name="theme-color" content="#101013">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icon-192.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="SVB">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<link rel="preconnect" href="https://firestore.googleapis.com">\n<link rel="preconnect" href="https://www.gstatic.com">');
+const parts = ["02_core.js", "02b_cloud.js", "03_seed.js", "04_logic.js", "04b_cartera.js", "05_monitor.js", "05b_estado.js", "06a_iconos.js", "06b_barras.js", "06_ui.js", "07_views1.js", "08_views2.js", "09_events.js", "07b_panel.js", "08b_portal.js", "10_cloudui.js", "11_print.js", "12_tablas.js", "13_asistente.js"].map(src);
 const sistemas = JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "monitor", "sistemas.json"), "utf8")));
 const html = (head + parts.join("").replace("/*SISTEMAS*/[]", () => sistemas) + src("00_fb.html")).replace(/<script>([\s\S]*?)<\/script>/g, (m, code) =>
   code.includes("__svbShowError = show") ? m

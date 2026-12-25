@@ -6,10 +6,10 @@
 
 /* ───── Tema ───── */
 function applyTheme() {
-  let mode = "dark"; try { mode = localStorage.getItem("svb_theme") || "dark"; } catch { }
+  let mode = "light"; try { mode = localStorage.getItem("svb_theme") || "light"; } catch { }
   const light = mode === "light" || (mode === "system" && matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.theme = light ? "light" : "dark";
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = light ? "#F4F6FB" : "#07090D";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = light ? "#FFFFFF" : "#101013";
 }
 const themeIsLight = () => document.documentElement.dataset.theme === "light";
 applyTheme();
@@ -22,7 +22,7 @@ window.addEventListener("appinstalled", () => { deferredInstall = null; toast("�
 function installBtn(big = false) {
   if (isStandalone()) return "";
   return big ? `<button class="gbtn install-btn" data-act="install">${icon("install")} Instalar la app en este equipo</button>`
-    : `<button class="iconbtn install-btn" data-act="install" title="Instalar la app">${icon("install")}</button>`;
+    : `<button type="button" class="ib install-btn" data-act="install" aria-label="Instalar la app" title="Instalar la app">${fe("📲")}</button>`;
 }
 async function doInstall() {
   if (deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice.catch(() => null); deferredInstall = null; if (r?.outcome === "accepted") toast("Instalando…"); return; }

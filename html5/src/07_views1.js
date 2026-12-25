@@ -23,7 +23,7 @@ function viewDocs() {
   const signed = list.filter((c) => c.status === "signed");
   const exp = signed.filter((c) => fmt.daysUntil(c.endDate) <= 30);
   const expBadge = (c) => { if (c.status !== "signed" || !c.endDate) return '<span class="subtle">—</span>'; const d = fmt.daysUntil(c.endDate); return d < 0 ? pill("crit", "Vencido") : d <= 7 ? pill("crit", d + " días", true) : d <= 30 ? pill("warn", d + " días", true) : pill("ok", d + " días"); };
-  return ph("Módulo 2", "Gestor documental y de contratos", "Repositorio de PDF con versionado inmutable, huella SHA-256 y alertas de vencimiento (30/15/7 días).",
+  return ph("Módulo 2", "Contratos", "Los PDF firmados, los borradores y cuándo vence cada uno.",
     can("docs.write") ? btn("Nuevo contrato", "ctr-new", { tone: "primary", ic: "plus" }) : "") +
   `<div class="grid g4 mb">${kpi("Firmados", signed.length, "", "ok")}${kpi("Borradores / en firma", list.filter((c) => ["draft", "pending_signature"].includes(c.status)).length)}${kpi("Vencen en 30 días", exp.length, "Aviso automático + Telegram", exp.length ? "warn" : "ok")}${kpi("Valor bajo contrato", fmt.money(signed.reduce((a, c) => a + (c.value ?? 0), 0)), "", "brand")}</div>` +
   card("Contratos", table(["Código", "Cliente", "Estado", "Vigencia", "Vence", "Versiones", ">Valor", ""], list.map((c) => {

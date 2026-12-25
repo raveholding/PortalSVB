@@ -5,7 +5,7 @@
    Botones por recurso: "Simular caída" (deja de latir) y "Estrés" (dispara CPU/memoria/latencia). */
 const MAX_SAMPLES = 120;
 const METRIC_LABEL = { cpu: "CPU", mem: "Memoria", lat: "Latencia" };
-const HEALTH = { operational: ["ok", "Operativo"], degraded: ["warn", "Degradado"], down: ["crit", "Caído"], maintenance: ["info", "Mantenimiento"], unknown: ["", "Sin datos"] };
+const HEALTH = { operational: ["ok", "Funciona"], degraded: ["warn", "Lento"], down: ["crit", "No funciona"], maintenance: ["info", "Mantenimiento"], unknown: ["", "Sin datos"] };
 const SEV = { critical: ["crit", "Crítica"], warning: ["warn", "Advertencia"], info: ["info", "Info"] };
 
 function nextSample(r) {

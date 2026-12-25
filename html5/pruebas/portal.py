@@ -64,6 +64,49 @@ with sync_playwright() as p:
         pg.locator("tr", has_text="SebaChavez").get_by_text("Registrar pago").click(); pg.wait_for_timeout(200); pg.select_option("[name=meses]", "3")
         ver(pg.input_value("[name=amount]") == "249375", "importe trimestral con 5 %"); foto(pg, modo + "-pago"); pg.click(".modal-f .primary"); pg.wait_for_timeout(300)
         ver(pg.evaluate("(() => { const s = activeSub('c-sebachavez'); return s.vence === sumarMeses(addDays(todayISO(), 3), 3) && S.documents.length === 1 && S.documents[0].total === 249375 && subEstado(s).k === 'aldia'; })()"), modo + ": el pago corre el vencimiento y emite recibo")
+        # recibo: imprimir en tres tamaños
+        ver("Recibo listo" in pg.inner_text("#modal-root") and "wa.me/549" in (pg.locator("#modal-root a.wa").get_attribute("href") or ""), modo + ": ofrece imprimir y WhatsApp")
+        with pg.expect_popup() as pw_: pg.click("#modal-root [data-act=doc-print]")
+        rc = pw_.value; rc.wait_for_timeout(250); tx = rc.inner_text("body"); ver("249.375" in tx and "SebaChavez" in tx and "0001-00000001" in tx, modo + ": ticket con los datos")
+        anchos = []
+        for v in ("p80", "p58", "pa4"): rc.select_option("select", v); anchos.append(rc.evaluate("document.querySelector('.tk').getBoundingClientRect().width"))
+        ver(anchos[1] < anchos[0] < anchos[2], modo + f": tamaños de papel {anchos}"); ver(rc.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), modo + ": el recibo entra en la pantalla"); CAP and rc.screenshot(path=f"{CAP}/{modo}-ticket.png"); rc.evaluate("localStorage.removeItem('svb_papel')"); rc.close(); pg.click("#modal-root [data-act=modal-close] >> nth=0")
+        pg.evaluate("location.hash='#/recibos'"); pg.wait_for_timeout(250); ver(pg.locator("#rec-tabla tbody tr").count() == 1 and "Transferencia" in T(), modo + ": pantalla Recibos"); desborde("recibos"); foto(pg, modo + "-recibos")
+        # listas: orden, filtro, columnas, páginas y exportar
+        pg.evaluate("location.hash='#/clientes'"); pg.wait_for_timeout(250); nom = lambda: pg.evaluate("[...document.querySelectorAll('#cli-tabla tbody tr')].filter((r) => r.offsetParent).map((r) => r.cells[0].querySelector('b').textContent)")
+        n0 = nom()
+        if modo == "pc":
+            pg.click("#cli-tabla .thsort >> nth=0"); n1 = nom(); pg.click("#cli-tabla .thsort >> nth=0"); n2 = nom(); ver(n1 == n2[::-1] and n1[0] == "Almacén RAVE" and sorted(n1) == sorted(n0), "ordena por cliente"); pg.click("#cli-tabla .thsort >> nth=0"); ver(nom() == n0, "vuelve al orden original")
+            pg.click("#cli-tabla .thsort >> nth=3"); f_ = pg.evaluate("[...document.querySelectorAll('#cli-tabla tbody tr')].map((r) => r.cells[3].innerText.split('\\n')[0])"); fe_ = [x.split('/')[::-1] for x in f_ if '/' in x]; ver(fe_ == sorted(fe_) and len(fe_) >= 3 and all('/' not in x for x in f_[len(fe_):]), "ordena fechas y deja vacías al final"); pg.click("#cli-tabla .thsort >> nth=3"); pg.click("#cli-tabla .thsort >> nth=3")
+        pg.click("[data-vbt=f]"); pg.select_option(".vbt-pop select >> nth=0", index=1); val = pg.input_value(".vbt-pop select >> nth=0"); ver(0 < len(nom()) < len(n0), modo + ": filtra por " + val); pg.click(".vbt-pop [data-vbt=clr]"); ver(nom() == n0, modo + ": quita filtros")
+        pg.click("[data-vbt=c]"); pg.locator(".vbt-pop label", has_text="Plan").locator("input").uncheck(); ver(pg.evaluate("getComputedStyle(document.querySelector('#cli-tabla tbody tr').cells[2]).display") == "none", modo + ": oculta columna"); pg.click(".vbt-pop [data-vbt=cr]"); pg.keyboard.press("Escape")
+        pg.click("[data-vbt=e]"); foto(pg, modo + "-exportar")
+        with pg.expect_download() as dl: pg.click("[data-vbt=ex]")
+        import zipfile, io, xml.dom.minidom as md; z_ = zipfile.ZipFile(dl.value.path()); ver(z_.testzip() is None and [md.parseString(z_.read(n)) for n in z_.namelist()] and "Almacén RAVE" in z_.read("xl/worksheets/sheet1.xml").decode() and dl.value.suggested_filename.endswith(".xlsx"), modo + ": Excel válido"); CAP and dl.value.save_as(f"{CAP}/lista.xlsx")
+        pg.click("[data-vbt=e]")
+        with pg.expect_download() as dl: pg.click("[data-vbt=ec]")
+        cs = pathlib.Path(dl.value.path()).read_text("utf-8-sig"); ver(len(cs.splitlines()) == len(n0) + 1 and '"Ficha' not in cs, modo + ": CSV con todas las filas")
+        pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); vis = lambda: pg.evaluate("[...document.querySelectorAll('#sis-tabla tbody tr')].filter((r) => r.offsetParent).length"); tot = pg.locator("#sis-tabla tbody tr").count()
+        ver(vis() == 10 and f"de {tot}" in pg.inner_text(".vbt-pg"), modo + ": páginas de 10"); pg.click(".vbt-pg [aria-label=Siguiente]"); ver(vis() == min(10, tot - 10), modo + ": página 2"); desborde("sistemas"); pg.evaluate("render()"); ver(vis() == min(10, tot - 10), modo + ": al refrescar queda en la página")
+        # barras
+        if modo == "pc":
+            ver(pg.evaluate("document.querySelector('.side').offsetWidth") == 256 and pg.locator(".side .fe").count() > 12, "barra lateral abierta con íconos"); pg.mouse.move(700, 500); pg.click("[data-act=menu-fijar]"); pg.mouse.move(700, 500); pg.wait_for_timeout(350); ver(pg.evaluate("document.querySelector('.side').offsetWidth") == 68, "se pliega"); x0 = pg.evaluate("document.querySelector('.main').offsetLeft"); foto(pg, "pc-plegada")
+            pg.hover(".side .nav"); pg.wait_for_timeout(350); ver(pg.evaluate("document.querySelector('.side').offsetWidth") == 256 and pg.evaluate("document.querySelector('.main').offsetLeft") == x0, "se despliega encima sin mover la pantalla"); pg.click("[data-act=menu-fijar]"); pg.click(".side .sec >> nth=0"); ver(pg.locator(".side a[href='#/clientes']:visible").count() == 0, "cierra un grupo"); pg.evaluate("render()"); ver(pg.locator(".side a[href='#/clientes']:visible").count() == 0, "recuerda el grupo cerrado"); pg.click(".side .sec >> nth=0")
+            pg.keyboard.press("F1"); ver("Registrar cobro" in pg.inner_text("#modal-root"), "F1 abre el cobro"); pg.click(".modal-f .primary"); pg.wait_for_timeout(150); ver("Registrar pago" in pg.inner_text("#modal-root"), "sigue al pago del cliente"); pg.keyboard.press("Escape")
+        else:
+            ver(pg.locator(".bbar > *").count() == 6 and pg.locator(".bbar > *:visible").count() == 6, "barra de abajo con Más"); pg.click(".bbar [data-act=menu]"); pg.wait_for_timeout(350); ver(pg.evaluate("document.querySelector('.side').getBoundingClientRect().left") == 0, "Más abre el menú"); foto(pg, "cel-menu"); pg.mouse.click(370, 300); pg.wait_for_timeout(300); ver(pg.evaluate("document.querySelector('.side').getBoundingClientRect().left") < -200, "tocar afuera lo cierra")
+            ver(pg.evaluate("[...document.querySelectorAll('.top button, .bbar > *')].filter((x) => x.offsetParent).every((x) => x.offsetHeight >= 40 && x.offsetWidth >= 40)"), "botones grandes en el celular")
+        # asistente
+        pg.click("#as-open"); foto(pg, modo + "-asistente")
+        def dice(q): pg.evaluate("(q) => { AS.open = true; asPedir(q) }", q); pg.wait_for_timeout(120); return pg.evaluate("AS.log.at(-1).m")
+        antes_ = pg.evaluate("JSON.stringify([S.clients, S.subscriptions, S.documents, S.tickets])")
+        for q, r in (("¿Qué sistemas están caídos?", "Clínica de la PC"), ("quién debe", "Cannabismatica"), ("qué vence esta semana", "ningún plan"), ("cuánto facturo por mes", "$"), ("cómo está Cannabismatica", "Plan vencido"), ("tickets abiertos", "tickets"), ("imprimir el último recibo", "SebaChavez"), ("imprimime el recibo de bacano", "todavía no tiene"), ("borrá el cliente Bacano", "no lo hago"), ("dar de baja a Bacano", "no lo hago"), ("quién ganó el mundial", "No entendí"), ("escribile a Seba", "Te dejé el mensaje"), ("qué podés hacer", "quién debe"), ("cuántos clientes tengo", "9"), ("qué tengo pendiente", "tema")):
+            a_ = dice(q); ver(r.lower() in a_.lower(), f"{modo}: asistente «{q}» → {a_[:90]}")
+        ver(pg.evaluate("JSON.stringify([S.clients, S.subscriptions, S.documents, S.tickets])") == antes_, modo + ": el asistente no cambia datos")
+        dice("llevame a contratos"); ver(pg.evaluate("route()") == "documentos", "asistente navega"); dice("ficha de Bacano"); ver(pg.evaluate("location.hash").split("=")[-1] == pg.evaluate("S.clients.find((c) => c.tradeName === 'Bacano').id"), "asistente abre ficha")
+        dice("registrar pago de SebaChavez"); ver("Registrar pago" in pg.inner_text("#modal-root") and pg.evaluate("S.documents.length") == 1, modo + ": el cobro lo confirma la persona"); pg.evaluate("closeModal(); AS.open = false; asPintar()")
+        pg.evaluate("""() => { window.SpeechRecognition = class { start() { setTimeout(() => { this.onresult({ results: [[{ transcript: 'cuántos clientes tengo' }]] }); this.onend(); }, 150); } stop() { } abort() { } }; window.__v = []; speechSynthesis.speak = (u) => __v.push(u.text); AS.open = true; AS.log = []; asPintar(); }""")
+        pg.click("[data-act=as-oir]"); ver("Escuchando" in pg.inner_text("#as-dock"), modo + ": micrófono"); pg.wait_for_timeout(400); ver("9 clientes" in pg.inner_text("#as-log") and pg.evaluate("__v.length") == 1, modo + ": contesta hablando"); foto(pg, modo + "-asistente-voz"); pg.evaluate("AS.open = false; asPintar()")
         # importar y reasignar sistemas
         pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); pg.evaluate("S.resources = S.resources.filter((r) => r.clientId); render()"); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
         ver(pg.evaluate("S.resources.length") == len(sis) and antes == 12, modo + ": agrega los sistemas que faltan")
@@ -79,8 +122,12 @@ with sync_playwright() as p:
             pg.locator(f"[data-act=ptab][data-id={t}]:visible").first.click(); pg.wait_for_timeout(150); foto(pg, f"{modo}-portal-{t}"); desborde("portal " + t); ver("undefined" not in T() and "null" not in T(), f"portal {t} sin huecos")
         pg.locator("[data-act=ptab][data-id=inicio]:visible").first.click(); pg.locator("[data-act=portal-pago]").first.click(); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(250)
         ver("Recibimos tu aviso" in T(), modo + ": aviso de pago"); ver(pg.evaluate("!!pagoInformado('c-sebachavez')"), "el equipo recibe el aviso")
-        pg.click("[data-act=theme] >> visible=true"); pg.wait_for_timeout(200); foto(pg, modo + "-portal-claro")
-        pg.evaluate("S.session.userId='u1'; location.hash='#/clientes'; render()"); pg.wait_for_timeout(200); foto(pg, modo + "-clientes-claro")
+        for q, r in (("cómo está mi sistema", "funciona"), ("cuándo vence mi plan", "Crecer"), ("mi último recibo", "0001-00000001"), ("quién debe", "No entendí"), ("ficha de Bacano", "No entendí"), ("cuántos clientes tengo", "No entendí")):
+            pg.evaluate("(q) => { AS.open = true; asPedir(q) }", q); a_ = pg.evaluate("AS.log.at(-1).m"); ver(r.lower() in a_.lower(), f"{modo}: cliente «{q}» → {a_[:90]}")
+        pg.evaluate("asPedir('no puedo imprimir tickets')"); pg.wait_for_timeout(150); ver(pg.input_value("#portal-ticket [name=description]") == "no puedo imprimir tickets", modo + ": pedido de ayuda dictado"); pg.evaluate("AS.open = false; asPintar()")
+        ver("Registrar cobro" not in pg.inner_text("#root") and pg.locator("[href='#/cobros']").count() == 0, modo + ": el cliente no ve el menú del equipo")
+        pg.click("[data-act=theme] >> visible=true"); pg.wait_for_timeout(200); foto(pg, modo + "-portal-oscuro")
+        pg.evaluate("S.session.userId='u1'; location.hash='#/clientes'; render()"); pg.wait_for_timeout(200); foto(pg, modo + "-clientes-oscuro")
         ver(pg.evaluate("verifyAudit().ok"), "auditoría íntegra")
     # ───── nube (Firebase simulado) ─────
     pg = pagina(1280, 860, "", FB % (json.dumps(base()), "ana@taller.com", "false")); pg.wait_for_timeout(900)
