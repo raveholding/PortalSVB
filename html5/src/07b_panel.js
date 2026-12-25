@@ -53,18 +53,19 @@ const sello = () => vigilanciaAlDia() ? `<span class="live"><i></i>Vigilancia 24
 
 /* ───── Clientes ───── */
 function viewClientes() {
-  const f = UI.cliFiltro ?? "activos";
+  if (routeParam("f") === "free") { UI.cliFiltro = "free"; history.replaceState(null, "", "#/clientes"); }
+  const verFree = can("inbox.manage"), f = UI.cliFiltro === "free" && !verFree ? "activos" : UI.cliFiltro ?? "activos"; if (verFree && !INBOX.unsub) inboxListen();
   const F = { activos: ["Activos", (c) => c.status === "active"], atencion: ["Para atender", (c, h) => c.status === "active" && h.nivel > 0], pers: ["Personalizados", (c) => c.tipoSistema === "personalizado"], leads: ["Prospectos", (c) => c.status === "lead"], todos: ["Todos", () => true] };
-  const filas = S.clients.map((c) => ({ c, h: salud(c.id) })); const L = filas.filter((x) => F[f][1](x.c, x.h)).sort((a, b) => b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
+  const filas = S.clients.map((c) => ({ c, h: salud(c.id) })); const L = f === "free" ? [] : filas.filter((x) => F[f][1](x.c, x.h)).sort((a, b) => b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
   return ph("Clientes", "Clientes Vincular Business", "El estado de cada cliente: su sistema, su plan y lo que necesita.", can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "") +
-  `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>`).join("")}</div></div>
+  `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>${k === "activos" && verFree ? `<button data-act="cli-filtro" data-id="free" class="${f === "free" ? "on" : ""}">Usan el FREE ${usanFree().length}</button>` : ""}`).join("")}</div></div>` + (f === "free" ? viewFree() : `
   <div class="card"><div class="vbt-bar"><input class="in" data-filtra="#cli-tabla tbody tr" placeholder="Buscar por nombre o rubro" aria-label="Buscar clientes"></div><div class="tw"><table id="cli-tabla"><thead><tr><th>Cliente</th><th>Sistema</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
   ${L.map(({ c, h }) => { const s = activeSub(c.id), e = subEstado(s), rs = S.resources.filter((r) => r.active && r.clientId === c.id); const v = rs.map((r) => info(r).version).find(Boolean); const malos = rs.filter((r) => info(r).status === "down").length;
     return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small>${c.tipoSistema === "personalizado" ? `<small>Personalizado${BASES[c.base] ? " · " + BASES[c.base] : ""}</small>` : ""}</span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
       <td data-l="Plan">${s ? `<span class="t">${esc(planOf(s)?.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${s?.vence ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td>
-      <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`;
+      <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`);
 }
 
 /* ───── Ficha completa ───── */

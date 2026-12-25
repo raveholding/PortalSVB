@@ -85,6 +85,7 @@ async function gateSubmit(f) {
 const PUB = { id: null, doc: null, unsub: null, meta: null, metaLoading: false, sending: false };
 try { PUB.id = localStorage.getItem("svb_chat_id"); } catch { }
 const TOPICS = { sistema: "Quiero un sistema para mi negocio", soporte: "Soy cliente: necesito soporte", facturacion: "Facturación y pagos", otro: "Otra consulta" };
+const TEMAS = { ...TOPICS, free: "Usa el Punto de venta FREE" };
 const pubCh = () => PUB.meta?.channels || {};
 const waLink = (num, text = "") => `https://wa.me/${String(num || "").replace(/\D/g, "")}${text ? "?text=" + encodeURIComponent(text) : ""}`;
 function pubEnsure() {
@@ -172,7 +173,29 @@ async function pubReply(f) {
 
 /* ───── Bandeja de atención (equipo) ───── */
 const INBOX = { list: [], loaded: false, sel: null, filter: "open", q: "", unsub: null, seen: new Map() };
-const inboxUnread = () => INBOX.list.filter((c) => c.unreadStaff && c.status !== "resolved").length;
+const inboxUnread = () => INBOX.list.filter((c) => c.unreadStaff && c.status !== "resolved" && c.topic !== "free").length;
+/* Quienes empezaron a usar el Punto de venta FREE desde la web: llegan solos con nombre, WhatsApp, negocio y rubro */
+const usanFree = () => INBOX.list.filter((c) => c.topic === "free");
+const rubroFree = (c) => { const r = /^Rubro: (.+)$/m.exec(c.messages?.[0]?.body || "")?.[1] || ""; return r === "—" ? "" : r; };
+const clienteFree = (c) => S.clients.find((k) => k.freeId === c.id);
+const telWaFree = (t) => { const d = String(t || "").replace(/\D/g, ""); return d.startsWith("54") ? d : "549" + d.replace(/^0/, ""); };
+function viewFree() {
+  if (!INBOX.unsub) inboxListen();
+  const L = usanFree().sort((a, b) => b.createdAt - a.createdAt);
+  if (!INBOX.loaded) return `<div class="card" style="padding:30px;text-align:center">${Cloud.ready ? '<div class="spin"></div>' : "Se ve con la nube conectada."}</div>`;
+  if (!L.length) return `<div class="card" style="padding:30px;text-align:center">Todavía no hay nadie.<div class="xs subtle" style="margin-top:6px">Cuando alguien empiece a usar el Punto de venta FREE desde la web, aparece acá con su WhatsApp.</div></div>`;
+  return `<div class="card"><div class="vbt-bar"><input class="in" data-filtra="#free-tabla tbody tr" placeholder="Buscar por nombre, negocio o rubro" aria-label="Buscar"></div><div class="tw"><table id="free-tabla"><thead><tr><th>Negocio</th><th>Contacto</th><th>Empezó</th><th></th></tr></thead><tbody>
+  ${L.map((c) => { const k = clienteFree(c); return `<tr><td><b>${esc(c.business || c.name)}</b><div class="s">${esc(rubroFree(c) || "Rubro sin cargar")}</div></td><td data-l="Contacto"><span class="t">${esc(c.name)}</span><div class="s">${esc(c.phone)}</div></td><td data-l="Empezó">${fmt.date(new Date(c.createdAt).toISOString().slice(0, 10))}</td>
+    <td class="right nowrap"><a class="btn sm outline" target="_blank" rel="noopener" href="${waLink(telWaFree(c.phone), `Hola ${c.name}, soy de Vincular Business. Vi que empezaste a usar el Punto de venta FREE${c.business ? " en " + c.business : ""}. ¿Cómo te está yendo? Cualquier duda, te ayudo por acá.`)}">${icon("wa")} WhatsApp</a> ${k ? btn("Ficha", "client-open", { sm: true, data: { id: k.id } }) : can("crm.write") ? btn("Sumar como cliente", "free-cliente", { sm: true, tone: "primary", data: { id: c.id } }) : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
+function sumarFree(id) {
+  need("crm.write"); const c = INBOX.list.find((x) => x.id === id && x.topic === "free"); if (!c) throw new Error("No se encontró ese contacto");
+  if (clienteFree(c)) throw new Error("Ya está sumado como cliente");
+  const n = c.business || c.name, k = saveClient({ legalName: n, tradeName: n, email: c.email || "", phone: c.phone, city: "", industry: rubroFree(c), taxId: "", taxCondition: "", status: "active", freeId: c.id, notes: `Contacto: ${c.name}. Llegó desde el Punto de venta FREE.` });
+  if (can("billing.manage") && S.plans.some((p) => p.id === "vb-free" && p.active)) createSubscription(k.id, "vb-free");
+  const { fs } = Cloud.fb; fs.updateDoc(fs.doc(Cloud.db, "svb_inbox", c.id), { unreadStaff: false, status: "open" }).catch(() => { });
+  return k;
+}
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); const o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.08, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .35); o.start(); o.stop(a.currentTime + .36); } catch { } }
 function inboxListen() {
   if (INBOX.unsub || !Cloud.ready || !can("inbox.manage")) return;
@@ -184,13 +207,13 @@ function inboxListen() {
       const n = c.messages?.length || 0, prev = INBOX.seen.get(c.id);
       if (!first && c.lastFrom === "visitor" && (prev === undefined || n > prev)) {
         beep(); toast(`💬 ${c.name}: ${String(c.messages[n - 1]?.body || "").slice(0, 70)}`);
-        notify({ kind: "inbox", title: `Atención al público · ${c.name}`, body: String(c.messages[n - 1]?.body || "").slice(0, 140), link: "#/atencion?c=" + c.id, dedupe: `inbox:${c.id}:${n}`, telegram: Cloud.leader });
+        notify({ kind: "inbox", title: c.topic === "free" ? `Nuevo en el FREE · ${c.business || c.name}` : `Atención al público · ${c.name}`, body: c.topic === "free" ? `${c.name} · ${c.phone}` : String(c.messages[n - 1]?.body || "").slice(0, 140), link: c.topic === "free" ? "#/clientes?f=free" : "#/atencion?c=" + c.id, dedupe: `inbox:${c.id}:${n}`, telegram: Cloud.leader });
         try { if (document.visibilityState !== "visible" && window.Notification && Notification.permission === "granted") new Notification("Nueva consulta · " + c.name, { body: String(c.messages[n - 1]?.body || "").slice(0, 120), icon: "icon-192.png", tag: c.id }); } catch { }
       }
       INBOX.seen.set(c.id, n);
     }
     INBOX.loaded = true; Cloud.unsubs.push(() => { });
-    updateBadges(); rerenderIf(["atencion"], route() === "atencion" && !!$("#ib-msg")?.value);
+    updateBadges(); if (route() === "clientes" && UI.cliFiltro === "free") rerenderIf(["clientes"]); rerenderIf(["atencion"], route() === "atencion" && !!$("#ib-msg")?.value);
   }, (e) => console.warn("bandeja", e.message));
   Cloud.unsubs.push(() => { INBOX.unsub && INBOX.unsub(); INBOX.unsub = null; INBOX.loaded = false; INBOX.list = []; INBOX.seen = new Map(); });
 }
@@ -200,12 +223,12 @@ function viewInbox() {
   const ch = S.settings.channels || {};
   const want = routeParam("c"); if (want) INBOX.sel = want;
   const q = INBOX.q.toLowerCase();
-  const list = INBOX.list.filter((c) => (INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter)) && (!q || [c.name, c.phone, c.email, c.business].join(" ").toLowerCase().includes(q)));
+  const publico = INBOX.list.filter((c) => c.topic !== "free"), list = publico.filter((c) => (INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter)) && (!q || [c.name, c.phone, c.email, c.business].join(" ").toLowerCase().includes(q)));
   const sel = INBOX.list.find((c) => c.id === INBOX.sel) || null;
   if (sel && sel.unreadStaff) { const { fs } = Cloud.fb; fs.updateDoc(fs.doc(Cloud.db, "svb_inbox", sel.id), { unreadStaff: false }).catch(() => { }); }
   const link = location.origin + location.pathname + "#/contacto";
   afterHooks.push(() => { const t = $("#ib-thread"); if (t) t.scrollTop = t.scrollHeight; });
-  const k = { new: INBOX.list.filter((c) => c.status === "new").length, open: INBOX.list.filter((c) => c.status === "open").length, today: INBOX.list.filter((c) => Date.now() - c.createdAt < 864e5).length, unread: inboxUnread() };
+  const k = { new: publico.filter((c) => c.status === "new").length, open: publico.filter((c) => c.status === "open").length, today: publico.filter((c) => Date.now() - c.createdAt < 864e5).length, unread: inboxUnread() };
   const quick = ["¡Hola! Gracias por escribirnos. ¿En qué te podemos ayudar?", "Ya lo estamos revisando, te aviso apenas esté.", "¿Te parece si coordinamos una llamada? Pasame un horario.", "¡Listo! Quedó resuelto. Cualquier cosa nos escribís."];
   return ph("Canal de atención", "Atención al público", "Consultas que llegan desde la página pública, en tiempo real. Respondé desde acá, por WhatsApp o email, y convertilas en prospecto o ticket.",
     `<button class="btn outline" data-act="ib-copy" data-id="${esc(link)}">${icon("send")} Copiar enlace público</button><a class="btn outline" href="#/contacto" target="_blank">${icon("eye")} Ver página pública</a>${btn("Canales", "ib-channels", { ic: "settings", tone: "primary" })}`) +
@@ -218,7 +241,7 @@ function viewInbox() {
         <div class="p">${c.lastFrom === "staff" ? "Vos: " : ""}${esc(c.messages?.[c.messages.length - 1]?.body || "")}</div>
         <div class="row between" style="margin-top:6px">${mapPill(IB_ST, c.status)}<span class="xs subtle">${fmt.rel(new Date(c.updatedAt).toISOString())}</span></div></a>`).join("") : `<div class="empty" style="padding:30px;text-align:center">Sin consultas${INBOX.filter !== "all" ? " en este filtro" : ""}.<div class="xs subtle" style="margin-top:6px">Compartí el enlace público en tu WhatsApp, Instagram o sitio.</div></div>`}</div></div>
     ${sel ? `<div class="card"><div class="row between wrap" style="padding:14px 16px;border-bottom:1px solid var(--line);gap:10px">
-        <div><b>${esc(sel.name)}</b> ${mapPill(IB_ST, sel.status)}<div class="xs subtle">${esc(TOPICS[sel.topic] || "Consulta")}${sel.business ? " · " + esc(sel.business) : ""} · ${sel.phone ? esc(sel.phone) + " · " : ""}${esc(sel.email || "")} · desde ${fmt.dt(new Date(sel.createdAt).toISOString())}</div></div>
+        <div><b>${esc(sel.name)}</b> ${mapPill(IB_ST, sel.status)}<div class="xs subtle">${esc(TEMAS[sel.topic] || "Consulta")}${sel.business ? " · " + esc(sel.business) : ""} · ${sel.phone ? esc(sel.phone) + " · " : ""}${esc(sel.email || "")} · desde ${fmt.dt(new Date(sel.createdAt).toISOString())}</div></div>
         <div class="row wrap">${sel.phone ? `<a class="btn sm outline" target="_blank" rel="noopener" href="${waLink(sel.phone.replace(/^0/, "").startsWith("54") ? sel.phone : "549" + sel.phone.replace(/\D/g, "").replace(/^0/, ""), "Hola " + sel.name + ", te escribimos de " + S.settings.company + " por tu consulta.")}">${icon("wa")} WhatsApp</a>` : ""}${sel.email ? `<a class="btn sm outline" href="mailto:${esc(sel.email)}?subject=${encodeURIComponent("Tu consulta a " + S.settings.company)}">${icon("mail")} Email</a>` : ""}
           ${can("crm.write") ? btn("→ Prospecto", "ib-lead", { sm: true, data: { id: sel.id } }) : ""}${can("tickets.manage") ? btn("→ Ticket", "ib-ticket", { sm: true, data: { id: sel.id } }) : ""}
           ${sel.status === "resolved" ? btn("Reabrir", "ib-status", { sm: true, data: { id: sel.id, st: "open" } }) : btn("Marcar resuelta", "ib-status", { sm: true, tone: "success", data: { id: sel.id, st: "resolved" } })}</div></div>
@@ -321,6 +344,7 @@ Object.assign(A, {
     if (S.leads.some((l) => l.inboxId === c.id)) throw new Error("Esta consulta ya es un prospecto");
     db.insert("leads", { pageId: null, inboxId: c.id, name: c.name, email: c.email, phone: c.phone, company: c.business, message: (c.messages || []).filter((m) => m.from === "visitor").map((m) => m.body).join("\n").slice(0, 1500), source: "Atención al público", status: "new", at: nowISO() });
   }, "Prospecto creado en Web y CMS → Leads"),
+  "free-cliente": (el) => run(() => { const k = sumarFree(el.dataset.id); render(); return k; }, "Sumado como cliente con el plan FREE"),
   "ib-ticket": (el) => {
     const c = INBOX.list.find((x) => x.id === el.dataset.id);
     const guess = S.clients.find((k) => (c.email && k.email && k.email.toLowerCase() === c.email) || (c.business && (k.tradeName || k.legalName).toLowerCase().includes(c.business.toLowerCase())));
