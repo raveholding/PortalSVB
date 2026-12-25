@@ -107,7 +107,7 @@ function salud(cid) {
 function avisarVencimientos() {
   for (const s of S.subscriptions.filter((s) => s.status === "active" && s.vence && !esFree(s))) {
     const d = diasHasta(s.vence); const et = d < 0 ? "v" : [1, 3, 10].find((x) => d <= x); if (et == null) continue;
-    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(subPrice(s)), severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros", dedupe: `ven:${s.id}:${s.vence}:${et}` });
+    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(subPrice(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
   }
 }
 
@@ -121,8 +121,9 @@ function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
   if (!(amount >= 0)) throw new Error("Importe inválido");
   let doc = null;
   if (recibo) {
-    const caja = openSessionOf(); if (!caja) throw new Error("Para emitir el recibo abrí la caja, o destildá «Emitir recibo»");
     if (!(amount > 0)) throw new Error("El recibo necesita un importe mayor a cero");
+    if (!openSessionOf() && !S.registers.length) throw new Error("No hay ninguna caja creada: destildá «Emitir recibo»");
+    const caja = openSessionOf() || openSession(S.registers[0].id, 0);
     doc = issueDocument({ sessionId: caja.id, type: "receipt", clientId: s.clientId, items: [{ desc: detalle, qty: 1, price: amount, tax: 0 }], payments: [{ method, amount, reference: "" }] });
   }
   db.update("subscriptions", subId, { vence, trial: false, status: "active" });

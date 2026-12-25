@@ -119,7 +119,7 @@ function waRecibo(id, callado) {
 }
 function reciboListo(id) {
   const d = db.get("documents", id), wa = waRecibo(id, true);
-  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Enviar por WhatsApp</a>` : ""}${btn("Imprimir", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
+  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Avisar por WhatsApp</a>` : ""}${btn("Enviar recibo", "recibo-enviar", { ic: "send", data: { id } })}${btn("Imprimir", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
 }
 /* Todos los comprobantes emitidos */
 function viewRecibos() {

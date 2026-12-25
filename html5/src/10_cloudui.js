@@ -89,7 +89,7 @@ const TEMAS = { ...TOPICS, free: "Usa el Punto de venta FREE" };
 const pubCh = () => PUB.meta?.channels || {};
 const waLink = (num, text = "") => `https://wa.me/${String(num || "").replace(/\D/g, "")}${text ? "?text=" + encodeURIComponent(text) : ""}`;
 function pubEnsure() {
-  if (!Cloud.db) { window.addEventListener("fb-ready", () => setTimeout(() => route() === "contacto" && render(), 300), { once: true }); return false; }
+  if (!Cloud.db) { window.addEventListener("fb-ready", () => setTimeout(() => ["contacto", "pagar"].includes(route()) && render(), 300), { once: true }); return false; }
   const { fs } = Cloud.fb;
   if (!PUB.meta && !PUB.metaLoading) { PUB.metaLoading = true; fs.getDoc(fs.doc(Cloud.db, "svb_meta", "public")).then((s) => { PUB.meta = s.exists() ? s.data() : { company: "Vincular Business", channels: {} }; render(); }).catch(() => { PUB.meta = { company: "Vincular Business", channels: {} }; render(); }); }
   if (PUB.id && !PUB.unsub) {

@@ -203,7 +203,7 @@ function cloudSubscribe() {
       remoteRender(["dashboard", "monitor"]);
     }));
   } else {
-    waits.push(listen(fs.doc(Cloud.db, "svb_meta", "public"), (snap) => { if (snap.exists()) { S.settings.company = snap.data().company || S.settings.company; remoteRender(); } }));
+    waits.push(listen(fs.doc(Cloud.db, "svb_meta", "public"), (snap) => { if (snap.exists()) { S.settings.company = snap.data().company || S.settings.company; S.settings.channels = snap.data().channels || S.settings.channels; S.settings.cobro = snap.data().cobro || {}; remoteRender(); } }));
   }
   return Promise.all(waits);
 }
@@ -278,7 +278,7 @@ async function cloudPush(force = false) {
     if (Cloud.staff) {
       const m = metaOf();
       if (m !== Cloud.metaLast) { Cloud.metaLast = m; ops.push(["set", fs.doc(Cloud.db, "svb_meta", "main"), { ...JSON.parse(m), updatedAt: Date.now(), by: Cloud.email }]); }
-      const pub = JSON.stringify({ company: S.settings.company, channels: S.settings.channels || {} });
+      const pub = JSON.stringify({ company: S.settings.company, channels: S.settings.channels || {}, cobro: S.settings.cobro || {} });
       if (pub !== Cloud.pubLast) { Cloud.pubLast = pub; ops.push(["set", fs.doc(Cloud.db, "svb_meta", "public"), JSON.parse(pub)]); }
     }
     if (Cloud.manager) {

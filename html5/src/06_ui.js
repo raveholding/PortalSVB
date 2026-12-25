@@ -132,6 +132,7 @@ function rerenderIf(routes, soft = false) {
 function render() {
   const root = $("#root");
   if (route() === "contacto") { root.innerHTML = viewPublicChat(); afterRender(); return; }
+  if (route() === "pagar") { root.innerHTML = viewPagar(); afterRender(); return; }
   const u = currentUser();
   if (!u) { root.innerHTML = typeof Cloud !== "undefined" && Cloud.on ? viewCloudGate() : viewLogin(); afterRender(); return; }
   if (isPortalUser(u) || UI.preview) { root.innerHTML = viewPortal(); afterRender(); return; }
