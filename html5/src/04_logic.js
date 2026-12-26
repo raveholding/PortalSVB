@@ -252,7 +252,7 @@ function migrarPrivado() {
 function saveClient(data, id = null) {
   need("crm.write");
   if ("notes" in data) { const { notes, ...resto } = data; const c = saveClient(resto, id); setNotas(c.id, notes); return c; }
-  if (!data.legalName || data.legalName.length < 2) throw new Error("Razón social requerida");
+  if (!data.legalName || data.legalName.length < 2) throw new Error("Poné el nombre del negocio");
   if (data.taxId && !/^\d{2}-?\d{8}-?\d$/.test(data.taxId)) throw new Error("CUIT inválido (formato 30-12345678-9)");
   if (data.taxId && S.clients.some((c) => c.taxId === data.taxId && c.id !== id)) throw new Error("Ya existe un cliente con ese CUIT");
   return id ? db.update("clients", id, data) : db.insert("clients", { status: "lead", ownerId: currentUser().id, ...data });
@@ -357,7 +357,7 @@ function setGoal(employeeId, period, target) {
 function savePage(data, id = null) {
   need("cms.write");
   if (!data.title) throw new Error("Título requerido");
-  if (!/^([a-z0-9]+(-[a-z0-9]+)*)?$/.test(data.slug)) throw new Error("Slug inválido: minúsculas, números y guiones");
+  if (!/^([a-z0-9]+(-[a-z0-9]+)*)?$/.test(data.slug)) throw new Error("El final de la dirección lleva sólo minúsculas, números y guiones");
   if (S.pages.some((p) => p.slug === data.slug && p.id !== id)) throw new Error("Ya existe una página con ese slug");
   return id ? db.update("pages", id, { ...data, status: db.get("pages", id).status === "published" ? "published" : "draft", dirty: true })
             : db.insert("pages", { siteId: "site1", status: "draft", version: 0, publishedAt: null, ...data });

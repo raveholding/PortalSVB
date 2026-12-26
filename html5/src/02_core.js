@@ -81,7 +81,7 @@ async function sha256File(buf) {
 
 /* ───────────── RBAC ───────────── */
 const PERMS = [
-  ["monitor.read", "Ver telemetría y alertas"], ["monitor.manage", "Recursos, reglas, canales y ACK"],
+  ["monitor.read", "Ver sistemas y alertas"], ["monitor.manage", "Editar sistemas y avisos"],
   ["docs.read", "Ver contratos"], ["docs.write", "Crear contratos y subir versiones"], ["docs.sign", "Firmar contratos"],
   ["crm.read", "Ver clientes y suscripciones"], ["crm.write", "Editar clientes e interacciones"], ["billing.manage", "Planes y cambios de suscripción"],
   ["pos.operate", "Operar caja y emitir comprobantes"], ["pos.supervise", "Egresos, retiros y todas las cajas"], ["pos.void", "Anular comprobantes"],

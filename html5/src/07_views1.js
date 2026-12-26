@@ -85,27 +85,32 @@ function viewCrm() {
 const CLIENT_STATUS = { active: ["ok", "Activo"], lead: ["info", "Prospecto"], paused: ["warn", "Pausado"], churned: ["crit", "Baja"] };
 const INT_KIND = { call: "Llamada", whatsapp: "WhatsApp", email: "Email", meeting: "Reunión", demo: "Demo", note: "Nota", ticket: "Ticket" };
 
+/* Arriba lo que se usa todos los días; lo demás, en secciones que muestran qué hay cargado sin abrirlas. */
 function clientForm(c = {}) {
+  const sec = (t, hay, html) => { const h = hay.filter(Boolean).join(" · "); return `<details class="fsec"><summary><b>${t}</b><span>${h ? esc(h) : "Sin cargar"}</span></summary><div class="fgrid">${html}</div></details>`; };
+  const rubros = [...new Set(["Almacén", "Kiosco", "Carnicería", "Gimnasio", "Taller", "Barbería", "Gastronomía", "Distribuidora", "Indumentaria", "Servicio técnico", "ONG", ...S.clients.map((x) => x.industry)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return `<div class="fgrid">
-    ${field("Razón social *", `<input class="in" name="legalName" required value="${esc(c.legalName)}">`)}
-    ${field("Nombre comercial", `<input class="in" name="tradeName" value="${esc(c.tradeName)}">`)}
-    ${field("CUIT", `<input class="in" name="taxId" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
-    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Nombre del negocio *", `<input class="in" name="tradeName" autocomplete="off" value="${esc(c.tradeName || c.legalName)}">`)}
+    ${field("WhatsApp", `<input class="in" name="phone" type="tel" placeholder="387 555 1234" value="${esc(c.phone)}">`)}
+    ${field("Rubro", `<input class="in" name="industry" list="dl-rubros" autocomplete="off" value="${esc(c.industry)}"><datalist id="dl-rubros">${rubros.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>`)}
     ${field("Email", `<input class="in" name="email" type="email" value="${esc(c.email)}">`)}
-    ${field("Teléfono / WhatsApp", `<input class="in" name="phone" value="${esc(c.phone)}">`)}
+    ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), c.status ?? "lead")}</select>`)}
     ${field("Ciudad", `<input class="in" name="city" value="${esc(c.city ?? "Salta")}">`)}
-    ${field("Rubro", `<input class="in" name="industry" value="${esc(c.industry)}">`)}
-    ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}
-    ${field("Sitio / sistema (URL)", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
+    ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}</div>
+    ${sec("Datos para facturar", [c.legalName !== c.tradeName && c.legalName, c.taxId, c.address], `
+    ${field("Razón social", `<input class="in" name="legalName" value="${esc(c.legalName)}">`, "Si la dejás vacía, se usa el nombre del negocio.")}
+    ${field("CUIT", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
+    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}`)}
+    ${sec("Su sistema", [c.systemName, c.tipoSistema === "personalizado" && "Personalizado", BASES[c.base]], `
     ${field("Sistema contratado", `<input class="in" name="systemName" placeholder="Ej.: Sistema VB Pro" value="${esc(c.systemName)}">`)}
+    ${field("Dirección del sistema", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
     ${field("Tipo de sistema", `<select class="in" name="tipoSistema">${opts([["", "Estándar"], ["personalizado", "Personalizado"]], c.tipoSistema ?? "")}</select>`)}
     ${field("Dónde están sus datos", `<select class="in" name="base">${opts([["", "Sin cargar"], ...Object.entries(BASES)], c.base ?? "")}</select>`)}
-    ${field("Fecha de alta del sistema", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
+    ${field("Fecha de alta", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
     ${field("Fecha de entrega", `<input class="in" name="entregaDate" type="date" value="${esc(c.entregaDate)}">`)}
-    ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), c.status ?? "lead")}</select>`)}
-    ${field("Responsable", `<select class="in" name="ownerId">${opts(S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name]), c.ownerId ?? currentUser().id)}</select>`)}
-    ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}
-  </div>`;
+    ${field("Quién lo atiende", `<select class="in" name="ownerId">${opts(S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name]), c.ownerId ?? currentUser().id)}</select>`)}`)}`;
 }
+const leerCliente = (f) => { const d = formData(f); d.tradeName = d.tradeName.trim(); if (d.tradeName.length < 2) throw new Error("Poné el nombre del negocio"); d.legalName = d.legalName.trim() || d.tradeName; const n = d.taxId.replace(/\D/g, ""); d.taxId = n.length === 11 ? `${n.slice(0, 2)}-${n.slice(2, 10)}-${n.slice(10)}` : d.taxId.trim(); return d; };
 
 </script>

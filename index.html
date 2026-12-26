@@ -519,6 +519,12 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 .pl ul{list-style:none;margin:8px 0 14px;display:grid;gap:7px}.pl li{position:relative;padding-left:21px;font-size:13px;color:var(--fg-muted);line-height:1.4}.pl li::before{content:"✓";position:absolute;left:0;color:var(--ok);font-weight:800}.pl .pie{margin-top:auto}.pl .pie .btn{width:100%}
 .pl.actual{border:2px solid #FF841A;padding:17px}.pl.free{border-top:4px solid var(--ok)}.pl.free.actual{border-top-color:var(--ok)}.pl.free h3{color:var(--ok);font-family:var(--font);font-weight:800;letter-spacing:.06em}
 .per small{opacity:.8;font-weight:700}@media (max-width:860px){.pl .cada{min-height:0}}
+/* formularios: ficha del sistema, sugerencias y secciones */
+#modal-form:focus{outline:none}.modal-f{position:sticky;bottom:0;background:var(--ink-850);z-index:1}
+.sis-res{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:18px;background:var(--ink-900)}
+.sis-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;margin:14px 0 10px}.sis-datos span,.sis-datos small{display:block;font-size:11.5px;color:var(--fg-muted)}.sis-datos b{display:block;font-size:15px;margin:2px 0}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.sugs[hidden]{display:none}.sugs button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--ink-850);color:var(--fg);font:600 12.5px inherit;font-family:inherit;cursor:pointer}.sugs button.on{border-color:#FF841A;background:color-mix(in srgb,#FF841A 14%,var(--ink-850))}
+.fsec{border:1px solid var(--line);border-radius:14px;padding:0 14px;margin-bottom:10px}.fsec summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;cursor:pointer;font-size:13.5px}.fsec summary span{color:var(--fg-muted);font-size:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.fsec summary b{white-space:nowrap}.fsec[open] summary{margin-bottom:8px}.fsec[open] summary span{visibility:hidden}.fsec.regla{padding:12px 14px}.fsec.regla .row.wrap{margin-top:8px}
 </style>
 </head>
 <body>
@@ -681,8 +687,8 @@ async function sha256File(buf) {
   return SHA.bytes(new Uint8Array(buf));
 }
 const PERMS = [
-  ["monitor.read", "Ver telemetría y alertas"],
-  ["monitor.manage", "Recursos, reglas, canales y ACK"],
+  ["monitor.read", "Ver sistemas y alertas"],
+  ["monitor.manage", "Editar sistemas y avisos"],
   ["docs.read", "Ver contratos"],
   ["docs.write", "Crear contratos y subir versiones"],
   ["docs.sign", "Firmar contratos"],
@@ -2231,7 +2237,7 @@ function saveClient(data, id = null) {
     setNotas(c.id, notes);
     return c;
   }
-  if (!data.legalName || data.legalName.length < 2) throw new Error("Razón social requerida");
+  if (!data.legalName || data.legalName.length < 2) throw new Error("Poné el nombre del negocio");
   if (data.taxId && !/^\d{2}-?\d{8}-?\d$/.test(data.taxId)) throw new Error("CUIT inválido (formato 30-12345678-9)");
   if (data.taxId && S.clients.some((c) => c.taxId === data.taxId && c.id !== id)) throw new Error("Ya existe un cliente con ese CUIT");
   return id ? db.update("clients", id, data) : db.insert("clients", __spreadValues({ status: "lead", ownerId: currentUser().id }, data));
@@ -2338,7 +2344,7 @@ function setGoal(employeeId, period, target) {
 function savePage(data, id = null) {
   need("cms.write");
   if (!data.title) throw new Error("Título requerido");
-  if (!/^([a-z0-9]+(-[a-z0-9]+)*)?$/.test(data.slug)) throw new Error("Slug inválido: minúsculas, números y guiones");
+  if (!/^([a-z0-9]+(-[a-z0-9]+)*)?$/.test(data.slug)) throw new Error("El final de la dirección lleva sólo minúsculas, números y guiones");
   if (S.pages.some((p) => p.slug === data.slug && p.id !== id)) throw new Error("Ya existe una página con ese slug");
   return id ? db.update("pages", id, __spreadProps(__spreadValues({}, data), { status: db.get("pages", id).status === "published" ? "published" : "draft", dirty: true })) : db.insert("pages", __spreadValues({ siteId: "site1", status: "draft", version: 0, publishedAt: null }, data));
 }
@@ -2688,7 +2694,7 @@ function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
 </script>
 <script>
 const MAX_SAMPLES = 120;
-const METRIC_LABEL = { cpu: "CPU", mem: "Memoria", lat: "Latencia" };
+const METRIC_LABEL = { cpu: "CPU", mem: "Memoria", lat: "Tiempo de respuesta" };
 const HEALTH = { operational: ["ok", "Funciona"], degraded: ["warn", "Lento"], down: ["crit", "No funciona"], maintenance: ["info", "Mantenimiento"], unknown: ["", "Sin datos"] };
 const SEV = { critical: ["crit", "Crítica"], warning: ["warn", "Advertencia"], info: ["info", "Info"] };
 function nextSample(r) {
@@ -2809,7 +2815,7 @@ async function realCheck(r) {
       const fp = `rule:${rule.id}:${r.id}`;
       if (breaches(rule, S.samples[r.id])) {
         status = rule.severity === "critical" ? "down" : "degraded";
-        openAlert(r, fp, rule.severity, `${r.name}: latencia ${rule.op} ${rule.threshold} ms`, `Respuesta en ${res.lat} ms durante ${rule.samples} chequeos`, res.lat, rule.id);
+        openAlert(r, fp, rule.severity, `${sisNombre(r)}: anda lento`, `Tardó ${(res.lat / 1e3).toFixed(1).replace(".", ",")} segundos en responder, ${rule.samples} veces seguidas`, res.lat, rule.id);
       } else resolveAlerts(fp);
     }
     if (r.status !== "maintenance" && r.status !== status) db.update("resources", r.id, (() => {
@@ -2964,8 +2970,9 @@ const TIPOS_SIS = { website: "Sistema o sitio web", supabase_project: "Base de d
 const sisNombre = (r) => r.clientId ? clientName(r.clientId) : r.publicName || r.name;
 const sisTipo = (r) => r.clientId ? r.publicName || TIPOS_SIS[r.kind] || r.name : `${TIPOS_SIS[r.kind] || "Sistema"} · ${GRUPOS[grupoDe(r)]}`;
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const sisRepetido = (u, menos) => S.resources.find((r) => r.active && r.id !== menos && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(u));
 function altaSistema(d) {
-  const ya = S.resources.find((r) => r.active && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(d.endpoint));
+  const ya = sisRepetido(d.endpoint);
   if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }
@@ -3138,14 +3145,15 @@ function toast(msg, kind = "ok") {
 let modalSubmit = null;
 function openModal(title, body, { submit = null, submitLabel = "Guardar", wide = false, footer = null } = {}) {
   modalSubmit = submit;
-  $("#modal-root").innerHTML = `<div class="overlay" data-act="modal-bg"><form class="modal ${wide ? "wide" : ""}" id="modal-form" novalidate>
+  $("#modal-root").innerHTML = `<div class="overlay" data-act="modal-bg"><form class="modal ${wide ? "wide" : ""}" id="modal-form" tabindex="-1" novalidate>
     <div class="modal-h"><h3>${title}</h3><button type="button" class="iconbtn" data-act="modal-close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="modal-b">${body}</div>
     ${footer != null ? footer : submit ? `<div class="modal-f">${btn("Cancelar", "modal-close", { tone: "ghost" })}<button class="btn primary" type="submit">${submitLabel}</button></div>` : ""}
   </form></div>`;
   setTimeout(() => {
     var _a;
-    return (_a = $("#modal-form input:not([type=hidden]),#modal-form select,#modal-form textarea")) == null ? void 0 : _a.focus();
+    const x = $("#modal-form input:not([type=hidden]),#modal-form select,#modal-form textarea");
+    (_a = x && x.tagName !== "SELECT" && !/checkbox|radio|date|file/.test(x.type) && !x.value ? x : $("#modal-form")) == null ? void 0 : _a.focus();
   }, 30);
 }
 const closeModal = () => {
@@ -3455,27 +3463,42 @@ const CLIENT_STATUS = { active: ["ok", "Activo"], lead: ["info", "Prospecto"], p
 const INT_KIND = { call: "Llamada", whatsapp: "WhatsApp", email: "Email", meeting: "Reunión", demo: "Demo", note: "Nota", ticket: "Ticket" };
 function clientForm(c = {}) {
   var _a, _b, _c, _d, _e;
+  const sec = (t, hay, html) => {
+    const h = hay.filter(Boolean).join(" · ");
+    return `<details class="fsec"><summary><b>${t}</b><span>${h ? esc(h) : "Sin cargar"}</span></summary><div class="fgrid">${html}</div></details>`;
+  };
+  const rubros = [...new Set(["Almacén", "Kiosco", "Carnicería", "Gimnasio", "Taller", "Barbería", "Gastronomía", "Distribuidora", "Indumentaria", "Servicio técnico", "ONG", ...S.clients.map((x) => x.industry)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return `<div class="fgrid">
-    ${field("Razón social *", `<input class="in" name="legalName" required value="${esc(c.legalName)}">`)}
-    ${field("Nombre comercial", `<input class="in" name="tradeName" value="${esc(c.tradeName)}">`)}
-    ${field("CUIT", `<input class="in" name="taxId" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
-    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Nombre del negocio *", `<input class="in" name="tradeName" autocomplete="off" value="${esc(c.tradeName || c.legalName)}">`)}
+    ${field("WhatsApp", `<input class="in" name="phone" type="tel" placeholder="387 555 1234" value="${esc(c.phone)}">`)}
+    ${field("Rubro", `<input class="in" name="industry" list="dl-rubros" autocomplete="off" value="${esc(c.industry)}"><datalist id="dl-rubros">${rubros.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>`)}
     ${field("Email", `<input class="in" name="email" type="email" value="${esc(c.email)}">`)}
-    ${field("Teléfono / WhatsApp", `<input class="in" name="phone" value="${esc(c.phone)}">`)}
-    ${field("Ciudad", `<input class="in" name="city" value="${esc((_a = c.city) != null ? _a : "Salta")}">`)}
-    ${field("Rubro", `<input class="in" name="industry" value="${esc(c.industry)}">`)}
-    ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}
-    ${field("Sitio / sistema (URL)", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
+    ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), (_a = c.status) != null ? _a : "lead")}</select>`)}
+    ${field("Ciudad", `<input class="in" name="city" value="${esc((_b = c.city) != null ? _b : "Salta")}">`)}
+    ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}</div>
+    ${sec("Datos para facturar", [c.legalName !== c.tradeName && c.legalName, c.taxId, c.address], `
+    ${field("Razón social", `<input class="in" name="legalName" value="${esc(c.legalName)}">`, "Si la dejás vacía, se usa el nombre del negocio.")}
+    ${field("CUIT", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
+    ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
+    ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}`)}
+    ${sec("Su sistema", [c.systemName, c.tipoSistema === "personalizado" && "Personalizado", BASES[c.base]], `
     ${field("Sistema contratado", `<input class="in" name="systemName" placeholder="Ej.: Sistema VB Pro" value="${esc(c.systemName)}">`)}
-    ${field("Tipo de sistema", `<select class="in" name="tipoSistema">${opts([["", "Estándar"], ["personalizado", "Personalizado"]], (_b = c.tipoSistema) != null ? _b : "")}</select>`)}
-    ${field("Dónde están sus datos", `<select class="in" name="base">${opts([["", "Sin cargar"], ...Object.entries(BASES)], (_c = c.base) != null ? _c : "")}</select>`)}
-    ${field("Fecha de alta del sistema", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
+    ${field("Dirección del sistema", `<input class="in" name="web" type="url" placeholder="https://…" value="${esc(c.web)}">`)}
+    ${field("Tipo de sistema", `<select class="in" name="tipoSistema">${opts([["", "Estándar"], ["personalizado", "Personalizado"]], (_c = c.tipoSistema) != null ? _c : "")}</select>`)}
+    ${field("Dónde están sus datos", `<select class="in" name="base">${opts([["", "Sin cargar"], ...Object.entries(BASES)], (_d = c.base) != null ? _d : "")}</select>`)}
+    ${field("Fecha de alta", `<input class="in" name="altaDate" type="date" value="${esc(c.altaDate)}">`)}
     ${field("Fecha de entrega", `<input class="in" name="entregaDate" type="date" value="${esc(c.entregaDate)}">`)}
-    ${field("Estado", `<select class="in" name="status">${opts(Object.entries(CLIENT_STATUS).map(([k, v]) => [k, v[1]]), (_d = c.status) != null ? _d : "lead")}</select>`)}
-    ${field("Responsable", `<select class="in" name="ownerId">${opts(S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name]), (_e = c.ownerId) != null ? _e : currentUser().id)}</select>`)}
-    ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}
-  </div>`;
+    ${field("Quién lo atiende", `<select class="in" name="ownerId">${opts(S.users.filter((u) => STAFF_ROLES.includes(u.role) && u.active).map((u) => [u.id, u.name]), (_e = c.ownerId) != null ? _e : currentUser().id)}</select>`)}`)}`;
 }
+const leerCliente = (f) => {
+  const d = formData(f);
+  d.tradeName = d.tradeName.trim();
+  if (d.tradeName.length < 2) throw new Error("Poné el nombre del negocio");
+  d.legalName = d.legalName.trim() || d.tradeName;
+  const n = d.taxId.replace(/\D/g, "");
+  d.taxId = n.length === 11 ? `${n.slice(0, 2)}-${n.slice(2, 10)}-${n.slice(10)}` : d.taxId.trim();
+  return d;
+};
 </script>
 <script>
 var __defProp = Object.defineProperty;
@@ -3675,12 +3698,12 @@ function viewCms() {
     "Gestor web y CMS",
     `${esc(site.name)} · ${esc(site.domain)} · ${esc(site.provider)}`,
     (can("cms.write") ? btn("Nueva página", "page-new", { ic: "plus" }) : "") + (can("cms.publish") ? btn("Desplegar sitio", "deploy", { tone: "primary", ic: "rocket" }) : "")
-  ) + `<div class="grid g4 mb">${kpi("Visitas 30 días", fmt.num(views), "", "brand")}${kpi("Leads 30 días", leads, "", "ok")}${kpi("Conversión", views ? (leads / views * 100).toFixed(2) + " %" : "—", "", "info")}${kpi("Build promedio", ok.length ? Math.round(ok.reduce((a, d) => a + d.durationMs, 0) / ok.length / 1e3) + " s" : "—", `${S.deployments.filter((d) => d.status === "error").length} despliegues fallidos`)}</div>` + card("Páginas y landings", table(["Página", "Tipo", "Estado", ">Visitas", ">Leads", ">Conv.", "Versión", ""], stats.map(({ p, views: views2, leads: leads2 }) => `<tr><td><div class="t">${esc(p.title)}</div><div class="s mono">${esc(site.domain)}/${esc(p.slug)}</div></td><td>${pill(p.kind === "landing" ? "brand" : "", p.kind === "landing" ? "Landing" : "Página")}</td>
+  ) + `<div class="grid g4 mb">${kpi("Visitas 30 días", fmt.num(views), "", "brand")}${kpi("Consultas 30 días", leads, "", "ok")}${kpi("Conversión", views ? (leads / views * 100).toFixed(2) + " %" : "—", "", "info")}${kpi("Build promedio", ok.length ? Math.round(ok.reduce((a, d) => a + d.durationMs, 0) / ok.length / 1e3) + " s" : "—", `${S.deployments.filter((d) => d.status === "error").length} despliegues fallidos`)}</div>` + card("Páginas", table(["Página", "Tipo", "Estado", ">Visitas", ">Consultas", ">Conv.", "Versión", ""], stats.map(({ p, views: views2, leads: leads2 }) => `<tr><td><div class="t">${esc(p.title)}</div><div class="s mono">${esc(site.domain)}/${esc(p.slug)}</div></td><td>${pill(p.kind === "landing" ? "brand" : "", p.kind === "landing" ? "Landing" : "Página")}</td>
      <td>${p.status === "published" ? pill(p.dirty ? "warn" : "ok", p.dirty ? "Cambios sin publicar" : "Publicada", true) : pill("", "Borrador", true)}</td>
      <td class="right num">${fmt.num(views2)}</td><td class="right num t">${leads2}</td><td class="right num">${views2 ? (leads2 / views2 * 100).toFixed(1) + " %" : "—"}</td><td class="xs">v${p.version}${p.publishedAt ? " · " + fmt.rel(p.publishedAt) : ""}</td>
      <td class="right nowrap">${btn("Vista previa", "page-preview", { sm: true, tone: "ghost", ic: "eye", data: { id: p.id } })}${can("cms.write") ? btn("Editar", "page-edit", { sm: true, tone: "ghost", data: { id: p.id } }) : ""}${can("cms.publish") && (p.status !== "published" || p.dirty) ? btn("Publicar", "page-publish", { sm: true, tone: "success", data: { id: p.id } }) : ""}</td></tr>`))) + `<div class="grid g2 mt">
     ${card("Despliegues", table(["Commit", "Estado", "Duración", "Por", "Cuándo"], deps.map((d) => `<tr><td class="mono xs t">${d.commit}</td><td>${mapPill(DEPLOY_STATUS, d.status)}</td><td class="num">${d.durationMs ? (d.durationMs / 1e3).toFixed(1) + " s" : "—"}</td><td class="xs">${esc(userName(d.by))}</td><td class="xs">${fmt.rel(d.at)}</td></tr>`)))}
-    ${card("Leads captados", table(["Contacto", "Origen", "Estado", ""], [...S.leads].sort((a, b) => b.at.localeCompare(a.at)).map((l) => {
+    ${card("Consultas recibidas", table(["Contacto", "Origen", "Estado", ""], [...S.leads].sort((a, b) => b.at.localeCompare(a.at)).map((l) => {
     var _a;
     return `<tr><td><div class="t">${esc(l.name)}</div><div class="s">${esc(l.company || l.email || l.phone)} · ${fmt.rel(l.at)}</div></td><td class="xs">${esc(l.source || ((_a = db.get("pages", l.pageId)) == null ? void 0 : _a.title) || "—")}</td>
        <td>${can("crm.write") && l.status !== "converted" ? `<select class="in" style="height:30px;width:auto" data-act-change="lead-status" data-id="${l.id}">${opts(Object.entries(LEAD_STATUS).filter(([k]) => k !== "converted").map(([k, v]) => [k, v[1]]), l.status)}</select>` : mapPill(LEAD_STATUS, l.status)}</td>
@@ -3702,11 +3725,11 @@ function pageEditor(id) {
   var _a;
   const p = id ? db.get("pages", id) : { title: "", slug: "", kind: "landing", blocks: { heroTitle: "", heroText: "", features: [], cta: "Quiero una demo", leadForm: true } };
   openModal(id ? "Editar página" : "Nueva página", `<div class="fgrid">
-    ${field("Título interno *", `<input class="in" name="title" required value="${esc(p.title)}">`)}${field("Slug (URL)", `<input class="in" name="slug" value="${esc(p.slug)}" placeholder="ej. barberias">`)}
-    ${field("Tipo", `<select class="in" name="kind">${opts([["landing", "Landing de captación"], ["page", "Página"]], p.kind)}</select>`)}${field("Texto del botón", `<input class="in" name="cta" value="${esc(p.blocks.cta)}">`)}
-    ${field("Título principal (hero)", `<input class="in" name="heroTitle" value="${esc(p.blocks.heroTitle)}">`, "", "full")}${field("Bajada", `<textarea class="in" name="heroText" rows="2">${esc(p.blocks.heroText)}</textarea>`, "", "full")}
+    ${field("Nombre de la página *", `<input class="in" name="title" required value="${esc(p.title)}">`)}${field("Final de la dirección", `<input class="in" name="slug" value="${esc(p.slug)}" placeholder="ej. barberias">`)}
+    ${field("Tipo", `<select class="in" name="kind">${opts([["landing", "Para conseguir clientes"], ["page", "Página"]], p.kind)}</select>`)}${field("Texto del botón", `<input class="in" name="cta" value="${esc(p.blocks.cta)}">`)}
+    ${field("Título grande", `<input class="in" name="heroTitle" value="${esc(p.blocks.heroTitle)}">`, "", "full")}${field("Texto de presentación", `<textarea class="in" name="heroText" rows="2">${esc(p.blocks.heroText)}</textarea>`, "", "full")}
     ${field("Beneficios (uno por línea)", `<textarea class="in" name="features" rows="3">${esc(((_a = p.blocks.features) != null ? _a : []).join("\n"))}</textarea>`, "", "full")}
-    <label class="row small muted full"><input type="checkbox" name="leadForm" ${p.blocks.leadForm ? "checked" : ""}> Incluir formulario de contacto (genera leads)</label></div>`, {
+    <label class="row small muted full"><input type="checkbox" name="leadForm" ${p.blocks.leadForm ? "checked" : ""}> Incluir formulario de contacto</label></div>`, {
     submit: (f) => {
       const d = formData(f);
       savePage({ title: d.title, slug: d.slug.trim(), kind: d.kind, blocks: { heroTitle: d.heroTitle, heroText: d.heroText, features: d.features.split("\n").map((x) => x.trim()).filter(Boolean), cta: d.cta, leadForm: !!d.leadForm } }, id);
@@ -3757,7 +3780,7 @@ function newTicketForm(clientId = null) {
     <div class="fgrid">${field("Tipo", `<select class="in" name="category">${opts(Object.entries(TICKET_CAT).filter(([k]) => k !== "upgrade"))}</select>`)}${field("Urgencia", `<select class="in" name="priority">${opts([["low", "Baja"], ["normal", "Normal"], ["high", "Alta"], ["urgent", "Urgente · sistema detenido"]], "normal")}</select>`)}</div>
     ${field("Descripción", `<textarea class="in" name="description" rows="4" placeholder="Contanos qué pasó y desde cuándo"></textarea>`)}`;
 }
-const TABLE_LABEL = { movements: "Caja · movimientos", documents: "Comprobantes", sessions: "Sesiones de caja", contracts: "Contratos", contractVersions: "Versiones de contrato", subscriptions: "Suscripciones", subChanges: "Cambios de plan", clients: "Clientes", users: "Usuarios", rolePerms: "Permisos por rol", commissions: "Comisiones", employees: "Equipo", goals: "Metas", pages: "Páginas", alerts: "Alertas", resources: "Recursos", tickets: "Tickets", leads: "Leads", interactions: "Interacciones", plans: "Planes", alertRules: "Reglas", deployments: "Despliegues", sites: "Sitios", system: "Sistema" };
+const TABLE_LABEL = { movements: "Caja · movimientos", documents: "Comprobantes", sessions: "Sesiones de caja", contracts: "Contratos", contractVersions: "Versiones de contrato", subscriptions: "Suscripciones", subChanges: "Cambios de plan", clients: "Clientes", users: "Usuarios", rolePerms: "Permisos por rol", commissions: "Comisiones", employees: "Equipo", goals: "Metas", pages: "Páginas", alerts: "Alertas", resources: "Sistemas", tickets: "Tickets", leads: "Consultas de páginas", interactions: "Interacciones", plans: "Planes", alertRules: "Reglas", deployments: "Despliegues", sites: "Sitios", system: "Sistema" };
 function auditTable(events) {
   const tone = { INSERT: "ok", UPDATE: "warn", DELETE: "crit" };
   return table(["#", "Fecha y hora", "Usuario", "Acción", "Entidad", ">Monto", "Método", "Huella"], events.map((e) => {
@@ -4058,17 +4081,22 @@ const A = {
     setStatus(r, r.status === "maintenance" ? "unknown" : "maintenance");
     db.update("resources", r.id, { status: r.status });
   }),
-  rules: () => openModal("Reglas de alerta", `<p class="small muted mb">Se dispara cuando N muestras consecutivas superan el umbral. Crítica ⇒ estado Caído; Advertencia ⇒ Degradado.</p>
-      ${S.alertRules.map((r) => `<div class="row" style="margin-bottom:8px"><input type="checkbox" name="on:${r.id}" ${r.active ? "checked" : ""}><b style="width:80px">${METRIC_LABEL[r.metric]}</b><span>${r.op}</span>
-        <input class="in num" style="width:100px" type="number" name="th:${r.id}" value="${r.threshold}"><span class="small muted">durante</span><input class="in num" style="width:70px" type="number" min="1" max="10" name="n:${r.id}" value="${r.samples}">
-        <select class="in" style="width:auto" name="sev:${r.id}">${opts([["warning", "Advertencia"], ["critical", "Crítica"]], r.severity)}</select></div>`).join("")}`, {
-    submit: (f) => {
-      need("monitor.manage");
-      const d = formData(f);
-      S.alertRules.forEach((r) => db.update("alertRules", r.id, { active: !!d["on:" + r.id], threshold: Number(d["th:" + r.id]), samples: clamp(Number(d["n:" + r.id]), 1, 10), severity: d["sev:" + r.id] }));
-      return "Reglas actualizadas";
-    }
-  }),
+  rules: () => {
+    const R = S.alertRules.filter((r) => r.metric === "lat" || S.settings.simulate);
+    openModal("Cuándo avisar", `<p class="small muted mb">Si un sistema deja de funcionar, el aviso sale siempre. Acá elegís cuándo avisar porque anda lento.</p>
+      ${R.map((r) => `<div class="fsec regla"><label class="row"><input type="checkbox" name="on:${r.id}" ${r.active ? "checked" : ""}><b>${r.severity === "critical" ? "Muy lento" : "Lento"}${r.metric === "lat" ? "" : " · " + METRIC_LABEL[r.metric]}</b></label><div class="row wrap small">${r.metric === "lat" ? "Tarda más de" : "Pasa de"} <input class="in num" style="width:84px" type="number" min="0.1" step="0.1" aria-label="Límite" name="th:${r.id}" value="${r.metric === "lat" ? r.threshold / 1e3 : r.threshold}"> ${r.metric === "lat" ? "segundos" : "%"}, <input class="in num" style="width:64px" type="number" min="1" max="10" aria-label="Revisiones seguidas" name="n:${r.id}" value="${r.samples}"> revisiones seguidas</div></div>`).join("")}`, {
+      submit: (f) => {
+        need("monitor.manage");
+        const d = formData(f);
+        R.forEach((r) => {
+          const v = Number(d["th:" + r.id]);
+          if (!(v > 0)) throw new Error("El límite tiene que ser mayor que 0");
+          db.update("alertRules", r.id, { active: !!d["on:" + r.id], threshold: r.metric === "lat" ? Math.round(v * 1e3) : v, samples: clamp(Number(d["n:" + r.id]) || 1, 1, 10) });
+        });
+        return "Avisos actualizados";
+      }
+    });
+  },
   /* contratos */
   "ctr-new": () => openModal("Nuevo contrato", `<div class="fgrid">
       ${field("Cliente", `<select class="in" name="clientId">${opts(S.clients.map((c) => [c.id, c.tradeName || c.legalName]))}</select>`)}${field("Título *", `<input class="in" name="title" placeholder="Servicio · Pro + IA">`)}
@@ -4155,7 +4183,7 @@ const A = {
   },
   /* CRM */
   "client-new": () => openModal("Nuevo cliente", clientForm(), { submit: (f) => {
-    const c = saveClient(formData(f));
+    const c = saveClient(leerCliente(f));
     return `${c.tradeName || c.legalName} agregado`;
   } }),
   "client-open": (el) => {
@@ -4165,7 +4193,7 @@ const A = {
   "client-edit": (el) => {
     const c = db.get("clients", el.dataset.id);
     openModal("Editar cliente", clientForm(c), { submit: (f) => {
-      saveClient(formData(f), c.id);
+      saveClient(leerCliente(f), c.id);
       return "Cliente actualizado";
     } });
   },
@@ -4842,25 +4870,81 @@ function viewMonitor() {
   }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
   <div class="grid" style="align-content:start">
     ${sel ? card(esc(sisNombre(sel)), `<div class="card-b"><p class="small muted" style="margin:0 0 8px">${esc(sisTipo(sel))}</p><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
-    ${card("Alertas", `<ul class="list" style="max-height:420px;overflow:auto">${alerts.map((a) => `<li style="${a.status === "resolved" ? "opacity:.6" : ""}"><div class="row">${mapPill(SEV, a.severity)}<span class="xs subtle" style="margin-left:auto">${fmt.rel(a.openedAt)}</span></div><div class="small" style="margin-top:6px">${esc(a.title)}</div><div class="row between xs subtle"><span>${a.status === "resolved" ? "Resuelta " + fmt.rel(a.resolvedAt) : a.status === "acknowledged" ? "La tomó " + esc(userName(a.ackBy)) : "Abierta"}</span>${manage && a.status === "open" ? btn("Tomar", "ack", { sm: true, data: { id: a.id } }) : ""}</div></li>`).join("") || '<li class="empty">Sin alertas</li>'}</ul>`, { action: manage ? btn("Reglas", "rules", { sm: true, tone: "ghost" }) : "" })}
+    ${card("Alertas", `<ul class="list" style="max-height:420px;overflow:auto">${alerts.map((a) => `<li style="${a.status === "resolved" ? "opacity:.6" : ""}"><div class="row">${mapPill(SEV, a.severity)}<span class="xs subtle" style="margin-left:auto">${fmt.rel(a.openedAt)}</span></div><div class="small" style="margin-top:6px">${esc(a.title)}</div><div class="row between xs subtle"><span>${a.status === "resolved" ? "Resuelta " + fmt.rel(a.resolvedAt) : a.status === "acknowledged" ? "La tomó " + esc(userName(a.ackBy)) : "Abierta"}</span>${manage && a.status === "open" ? btn("Tomar", "ack", { sm: true, data: { id: a.id } }) : ""}</div></li>`).join("") || '<li class="empty">Sin alertas</li>'}</ul>`, { action: manage ? btn("Cuándo avisar", "rules", { sm: true, tone: "ghost" }) : "" })}
   </div></div>`;
 }
-function sistemaForm(r = {}) {
-  return `<div class="fgrid">${field("Nombre *", `<input class="in" name="publicName" value="${esc(r.publicName || r.name)}" placeholder="Sistema del taller">`, "Así lo ve el cliente en su portal.")}
-    ${field("Dirección (https://…) *", `<input class="in" name="endpoint" type="url" value="${esc(r.endpoint)}">`)}
-    ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Ninguno"], ...S.clients.map((c) => [c.id, nombreDe(c)])], r.clientId)}</select>`)}
-    ${field("Grupo, si no es de un cliente", `<select class="in" name="grupo">${opts([["propio", "Propio"], ["sinasignar", "Sin asignar"], ["demo", "Demo"]], r.grupo)}</select>`)}
-    ${field("Tipo", `<select class="in" name="kind">${opts(Object.entries(TIPOS_SIS), r.kind)}</select>`)}</div>
-    ${r.id ? "" : '<p class="xs subtle">Para que quede vigilado 24/7, su dirección también tiene que estar en monitor/sistemas.json. Si no, se revisa mientras el portal esté abierto.</p>'}`;
+const QUE_ES = ["Sistema de gestión", "Tienda y sistema", "Sistema del taller", "Sitio y panel", "Tienda online", "Página web", "Base de datos en la nube"];
+const duenoDe = (r) => r.clientId ? "c:" + r.clientId : "g:" + (r.id ? grupoDe(r) : r.grupo || "");
+function sistemaResumen(r) {
+  var _a;
+  const i = info(r), c = r.clientId && db.get("clients", r.clientId), s = c && activeSub(c.id), e = c && !c.propio && subEstado(s), dato = (l, v, x = "") => `<div><span>${l}</span><b>${v}</b>${x ? `<small>${x}</small>` : ""}</div>`;
+  return `<div class="sis-res"><div class="row between wrap"><span class="row">${mapPill(HEALTH, i.status)}<span class="xs subtle">${i.last ? "revisado " + fmt.rel(i.last) : "sin revisar todavía"}</span></span><span class="row">${isHttpRes(r) ? `<a class="btn sm outline" href="${esc(r.endpoint)}" target="_blank" rel="noopener">${icon("eye")}Abrir</a>` : ""}${c && telWa(c.phone) ? `<a class="btn sm wa" href="${esc(waLink(telWa(c.phone)))}" target="_blank" rel="noopener">${icon("wa")}WhatsApp</a>` : ""}</span></div>
+    ${i.error ? `<p class="small t-crit" style="margin:10px 0 0">${esc(i.error)}</p>` : ""}
+    <div class="sis-datos">${dato("Versión", i.version ? "V" + esc(i.version) : "—", atrasada(i.version) ? `La última es V${ultimaVB()}` : "")}${dato("Actualizado", i.actualizado ? fmt.rel(i.actualizado) : "—")}${dato("Funcionó", pct(i.up), "últimos 30 días")}${e ? dato("Plan", esc(((_a = planOf(s)) == null ? void 0 : _a.name) || "Sin plan"), (s == null ? void 0 : s.vence) && !esFree(s) ? `Vence ${enDias(e.dias)}` : SUB_EST[e.k][1]) : ""}</div>
+    ${c ? `<a class="small" href="#/cliente?id=${c.id}" data-act="client-open" data-id="${c.id}">Ver la ficha de ${esc(nombreDe(c))} →</a>` : ""}</div>`;
 }
-function leerSistema(f) {
+function sistemaForm(r = {}) {
+  const d = duenoDe(r), op = (v, l) => `<option value="${esc(v)}" ${v === d ? "selected" : ""}>${esc(l)}</option>`, cl = [...S.clients].sort((a, b) => nombreDe(a).localeCompare(nombreDe(b)));
+  return `${r.id ? sistemaResumen(r) : ""}
+    ${field("¿De quién es?", `<select class="in" name="dueno">${r.id || d !== "g:" ? "" : '<option value="">Elegí…</option>'}<optgroup label="Clientes">${cl.map((c) => op("c:" + c.id, nombreDe(c))).join("")}</optgroup><optgroup label="No es de un cliente">${op("g:propio", "Nuestro")}${op("g:demo", "Demo")}${op("g:sinasignar", "Todavía no sé")}</optgroup></select>`)}
+    <label class="field"><span id="sis-que"></span><input class="in" name="publicName" autocomplete="off" value="${esc(r.publicName || r.name)}"><small id="sis-que-n"></small></label>
+    <div class="sugs" id="sis-sugs">${QUE_ES.map((q) => `<button type="button" data-act="sis-que" data-v="${esc(q)}">${q}</button>`).join("")}</div>
+    ${field("Dirección", `<input class="in" name="endpoint" type="url" inputmode="url" autocomplete="off" placeholder="https://…" value="${esc(r.endpoint)}">`)}<p class="small" id="sis-dir" role="status" style="margin:-4px 0 0"></p>`;
+}
+function sistemaVivo(r = {}) {
+  const f = $("#modal-form");
+  if (!(f == null ? void 0 : f.dueno)) return;
+  const el = f.elements;
+  const quien = () => {
+    var _a;
+    const c = el.dueno.value.startsWith("c:");
+    $("#sis-que").textContent = c ? "¿Qué es?" : "Nombre";
+    $("#sis-que-n").textContent = c ? "Así lo ve el cliente en su portal." : "";
+    $("#sis-sugs").hidden = !c;
+    marca();
+    if (c && !el.endpoint.value) {
+      const w = (_a = db.get("clients", el.dueno.value.slice(2))) == null ? void 0 : _a.web;
+      if (w && !S.resources.some((x) => x.active && claveUrl(x.endpoint) === claveUrl(w))) {
+        el.endpoint.value = w;
+        probar();
+      }
+    }
+  };
+  const marca = () => $$("#sis-sugs button").forEach((b) => b.classList.toggle("on", b.dataset.v === el.publicName.value.trim()));
+  let n = 0;
+  const probar = async () => {
+    const yo = ++n, p = $("#sis-dir"), u = urlSis(el.endpoint.value), di = (t, c = "") => {
+      p.className = "small " + c;
+      p.textContent = t;
+    };
+    if (!u || r.id && u === r.endpoint) return di("");
+    if (!urlOk(u)) return di("Revisá la dirección: tiene que ser como https://ejemplo.com", "t-warn");
+    const ya = sisRepetido(u, r.id);
+    if (ya) return di(`Ya está cargada: ${sisNombre(ya)}`, "t-crit");
+    di("Probando…", "muted");
+    const x = await checkHttp(u);
+    if (yo !== n || !p.isConnected) return;
+    di(x.ok ? `Responde bien${SISTEMAS_VB.some((s) => claveUrl(s.url) === claveUrl(u)) ? " y queda vigilada 24/7" : ". Se revisa mientras el portal esté abierto"}` : `${x.error}. Podés guardarla igual.`, x.ok ? "t-ok" : "t-warn");
+  };
+  el.dueno.onchange = quien;
+  el.publicName.oninput = marca;
+  el.endpoint.onchange = probar;
+  quien();
+}
+const urlSis = (u) => {
+  u = String(u || "").trim();
+  return u && !/^[a-z]+:\/\//i.test(u) ? "https://" + u : u;
+};
+const urlOk = (u) => /^https:\/\/[^\s/]+\.[^\s]+/.test(u);
+function leerSistema(f, r = {}) {
   need("monitor.manage");
-  const d = formData(f);
-  d.publicName = d.publicName.trim();
-  d.endpoint = d.endpoint.trim();
-  if (d.publicName.length < 2) throw new Error("Poné el nombre del sistema");
-  if (!/^https:\/\/[^\s]+\.[^\s]+/.test(d.endpoint)) throw new Error("La dirección tiene que empezar con https://");
-  return __spreadProps(__spreadValues({}, d), { clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo, name: d.publicName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-") });
+  const d = formData(f), n = d.publicName.trim(), u = urlSis(d.endpoint), c = d.dueno.startsWith("c:") ? d.dueno.slice(2) : null;
+  if (!d.dueno) throw new Error("Elegí de quién es");
+  if (n.length < 2) throw new Error(c ? "Contá qué es: por ejemplo, Tienda y sistema" : "Poné el nombre");
+  if (!urlOk(u)) throw new Error("Revisá la dirección: tiene que ser como https://ejemplo.com");
+  const ya = sisRepetido(u, r.id);
+  if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
+  return { publicName: n, endpoint: u, clientId: c, grupo: c ? "cliente" : d.dueno.slice(2), kind: /\.supabase\.co$/i.test(new URL(u).hostname) ? "supabase_project" : r.kind && r.kind !== "supabase_project" ? r.kind : "website", name: r.name || slugSis(n) };
 }
 const URL_ALTA = "https://vincularbusiness.com.ar/portal/#/crear";
 function invitar(u) {
@@ -5058,19 +5142,27 @@ Object.assign(A, {
       return `${v.length} sistemas agregados`;
     } });
   },
-  "res-new": (el) => openModal("Agregar sistema", sistemaForm({ clientId: el.dataset.cid }), { submit: (f) => {
-    altaSistema(leerSistema(f));
-    setTimeout(startMonitor, 50);
-    return "Sistema agregado";
-  } }),
+  "sis-que": (el) => {
+    const x = $("#modal-form [name=publicName]");
+    x.value = el.dataset.v;
+    x.dispatchEvent(new Event("input"));
+  },
+  "res-new": (el) => {
+    openModal("Agregar sistema", sistemaForm({ clientId: el.dataset.cid }), { submitLabel: "Agregar", submit: (f) => {
+      altaSistema(leerSistema(f));
+      setTimeout(startMonitor, 50);
+      return "Sistema agregado";
+    } });
+    sistemaVivo();
+  },
   "res-edit": (el) => {
     const r = db.get("resources", el.dataset.id);
-    openModal("Editar sistema", sistemaForm(r), { submit: (f) => {
-      const d = leerSistema(f);
-      db.update("resources", r.id, __spreadProps(__spreadValues({}, d), { name: r.name }));
+    openModal(esc(sisNombre(r)), sistemaForm(r), { submit: (f) => {
+      db.update("resources", r.id, leerSistema(f, r));
       setTimeout(startMonitor, 50);
-      return "Sistema actualizado";
-    }, footer: `<div class="modal-f">${btn("Quitar del portal", "res-del", { tone: "danger", data: { id: r.id } })}<span class="grow"></span><button class="btn primary" type="submit">Guardar</button></div>` });
+      return "Cambios guardados";
+    }, footer: `<div class="modal-f">${btn("Quitar del portal", "res-del", { tone: "ghost", data: { id: r.id } })}<span class="grow"></span><button class="btn primary" type="submit">Guardar</button></div>` });
+    sistemaVivo(r);
   },
   "res-del": async (el) => {
     const id = el.dataset.id;
@@ -5856,25 +5948,6 @@ Object.assign(A, {
         save();
         PUB.meta = null;
         return "Canales guardados";
-      } }
-    );
-  },
-  "res-edit": (el) => {
-    const r = db.get("resources", el.dataset.id);
-    openModal(
-      "Editar recurso",
-      `<div class="fgrid">
-      ${field("Nombre técnico", `<input class="in" name="name" value="${esc(r.name)}">`)}${field("Nombre para el cliente", `<input class="in" name="publicName" value="${esc(r.publicName)}">`)}
-      ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Interno"], ...S.clients.map((c) => [c.id, c.tradeName || c.legalName])], r.clientId || "")}</select>`)}${field("Región", `<input class="in" name="region" value="${esc(r.region)}">`)}
-      ${field("URL o host", `<input class="in" name="endpoint" value="${esc(r.endpoint)}">`, "Si empieza con https:// se chequea de verdad.", "full")}
-      <label class="row small muted full"><input type="checkbox" name="active" ${r.active ? "checked" : ""}> Monitorear este recurso</label></div>`,
-      { submit: (f) => {
-        need("monitor.manage");
-        const d = formData(f);
-        if (!/^[a-z0-9-]{3,}$/.test(d.name)) throw new Error("Nombre técnico: minúsculas, números y guiones");
-        db.update("resources", r.id, { name: d.name, publicName: d.publicName, clientId: d.clientId || null, region: d.region, endpoint: d.endpoint.trim(), active: !!d.active });
-        startMonitor();
-        return "Recurso actualizado";
       } }
     );
   }

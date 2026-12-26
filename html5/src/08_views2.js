@@ -164,15 +164,15 @@ function viewCms() {
   const deps = [...S.deployments].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
   return ph("Módulo 6", "Gestor web y CMS", `${esc(site.name)} · ${esc(site.domain)} · ${esc(site.provider)}`,
     (can("cms.write") ? btn("Nueva página", "page-new", { ic: "plus" }) : "") + (can("cms.publish") ? btn("Desplegar sitio", "deploy", { tone: "primary", ic: "rocket" }) : "")) +
-  `<div class="grid g4 mb">${kpi("Visitas 30 días", fmt.num(views), "", "brand")}${kpi("Leads 30 días", leads, "", "ok")}${kpi("Conversión", views ? (leads / views * 100).toFixed(2) + " %" : "—", "", "info")}${kpi("Build promedio", ok.length ? Math.round(ok.reduce((a, d) => a + d.durationMs, 0) / ok.length / 1000) + " s" : "—", `${S.deployments.filter((d) => d.status === "error").length} despliegues fallidos`)}</div>` +
-  card("Páginas y landings", table(["Página", "Tipo", "Estado", ">Visitas", ">Leads", ">Conv.", "Versión", ""], stats.map(({ p, views, leads }) =>
+  `<div class="grid g4 mb">${kpi("Visitas 30 días", fmt.num(views), "", "brand")}${kpi("Consultas 30 días", leads, "", "ok")}${kpi("Conversión", views ? (leads / views * 100).toFixed(2) + " %" : "—", "", "info")}${kpi("Build promedio", ok.length ? Math.round(ok.reduce((a, d) => a + d.durationMs, 0) / ok.length / 1000) + " s" : "—", `${S.deployments.filter((d) => d.status === "error").length} despliegues fallidos`)}</div>` +
+  card("Páginas", table(["Página", "Tipo", "Estado", ">Visitas", ">Consultas", ">Conv.", "Versión", ""], stats.map(({ p, views, leads }) =>
     `<tr><td><div class="t">${esc(p.title)}</div><div class="s mono">${esc(site.domain)}/${esc(p.slug)}</div></td><td>${pill(p.kind === "landing" ? "brand" : "", p.kind === "landing" ? "Landing" : "Página")}</td>
      <td>${p.status === "published" ? pill(p.dirty ? "warn" : "ok", p.dirty ? "Cambios sin publicar" : "Publicada", true) : pill("", "Borrador", true)}</td>
      <td class="right num">${fmt.num(views)}</td><td class="right num t">${leads}</td><td class="right num">${views ? (leads / views * 100).toFixed(1) + " %" : "—"}</td><td class="xs">v${p.version}${p.publishedAt ? " · " + fmt.rel(p.publishedAt) : ""}</td>
      <td class="right nowrap">${btn("Vista previa", "page-preview", { sm: true, tone: "ghost", ic: "eye", data: { id: p.id } })}${can("cms.write") ? btn("Editar", "page-edit", { sm: true, tone: "ghost", data: { id: p.id } }) : ""}${can("cms.publish") && (p.status !== "published" || p.dirty) ? btn("Publicar", "page-publish", { sm: true, tone: "success", data: { id: p.id } }) : ""}</td></tr>`))) +
   `<div class="grid g2 mt">
     ${card("Despliegues", table(["Commit", "Estado", "Duración", "Por", "Cuándo"], deps.map((d) => `<tr><td class="mono xs t">${d.commit}</td><td>${mapPill(DEPLOY_STATUS, d.status)}</td><td class="num">${d.durationMs ? (d.durationMs / 1000).toFixed(1) + " s" : "—"}</td><td class="xs">${esc(userName(d.by))}</td><td class="xs">${fmt.rel(d.at)}</td></tr>`)))}
-    ${card("Leads captados", table(["Contacto", "Origen", "Estado", ""], [...S.leads].sort((a, b) => b.at.localeCompare(a.at)).map((l) =>
+    ${card("Consultas recibidas", table(["Contacto", "Origen", "Estado", ""], [...S.leads].sort((a, b) => b.at.localeCompare(a.at)).map((l) =>
       `<tr><td><div class="t">${esc(l.name)}</div><div class="s">${esc(l.company || l.email || l.phone)} · ${fmt.rel(l.at)}</div></td><td class="xs">${esc(l.source || db.get("pages", l.pageId)?.title || "—")}</td>
        <td>${can("crm.write") && l.status !== "converted" ? `<select class="in" style="height:30px;width:auto" data-act-change="lead-status" data-id="${l.id}">${opts(Object.entries(LEAD_STATUS).filter(([k]) => k !== "converted").map(([k, v]) => [k, v[1]]), l.status)}</select>` : mapPill(LEAD_STATUS, l.status)}</td>
        <td class="right">${can("crm.write") && l.status !== "converted" ? btn("A CRM", "lead-convert", { sm: true, data: { id: l.id } }) : ""}</td></tr>`)), { sub: "Formularios de landing y atención al público → CRM" })}
@@ -190,11 +190,11 @@ function landingHtml(p, interactive = true) {
 function pageEditor(id) {
   const p = id ? db.get("pages", id) : { title: "", slug: "", kind: "landing", blocks: { heroTitle: "", heroText: "", features: [], cta: "Quiero una demo", leadForm: true } };
   openModal(id ? "Editar página" : "Nueva página", `<div class="fgrid">
-    ${field("Título interno *", `<input class="in" name="title" required value="${esc(p.title)}">`)}${field("Slug (URL)", `<input class="in" name="slug" value="${esc(p.slug)}" placeholder="ej. barberias">`)}
-    ${field("Tipo", `<select class="in" name="kind">${opts([["landing", "Landing de captación"], ["page", "Página"]], p.kind)}</select>`)}${field("Texto del botón", `<input class="in" name="cta" value="${esc(p.blocks.cta)}">`)}
-    ${field("Título principal (hero)", `<input class="in" name="heroTitle" value="${esc(p.blocks.heroTitle)}">`, "", "full")}${field("Bajada", `<textarea class="in" name="heroText" rows="2">${esc(p.blocks.heroText)}</textarea>`, "", "full")}
+    ${field("Nombre de la página *", `<input class="in" name="title" required value="${esc(p.title)}">`)}${field("Final de la dirección", `<input class="in" name="slug" value="${esc(p.slug)}" placeholder="ej. barberias">`)}
+    ${field("Tipo", `<select class="in" name="kind">${opts([["landing", "Para conseguir clientes"], ["page", "Página"]], p.kind)}</select>`)}${field("Texto del botón", `<input class="in" name="cta" value="${esc(p.blocks.cta)}">`)}
+    ${field("Título grande", `<input class="in" name="heroTitle" value="${esc(p.blocks.heroTitle)}">`, "", "full")}${field("Texto de presentación", `<textarea class="in" name="heroText" rows="2">${esc(p.blocks.heroText)}</textarea>`, "", "full")}
     ${field("Beneficios (uno por línea)", `<textarea class="in" name="features" rows="3">${esc((p.blocks.features ?? []).join("\n"))}</textarea>`, "", "full")}
-    <label class="row small muted full"><input type="checkbox" name="leadForm" ${p.blocks.leadForm ? "checked" : ""}> Incluir formulario de contacto (genera leads)</label></div>`, {
+    <label class="row small muted full"><input type="checkbox" name="leadForm" ${p.blocks.leadForm ? "checked" : ""}> Incluir formulario de contacto</label></div>`, {
     submit: (f) => { const d = formData(f); savePage({ title: d.title, slug: d.slug.trim(), kind: d.kind, blocks: { heroTitle: d.heroTitle, heroText: d.heroText, features: d.features.split("\n").map((x) => x.trim()).filter(Boolean), cta: d.cta, leadForm: !!d.leadForm } }, id); return id ? "Página guardada (publicá para que se vea)" : "Página creada en borrador"; },
   });
 }
@@ -238,7 +238,7 @@ function newTicketForm(clientId = null) {
 }
 
 /* ───────── AUDITORÍA ───────── */
-const TABLE_LABEL = { movements: "Caja · movimientos", documents: "Comprobantes", sessions: "Sesiones de caja", contracts: "Contratos", contractVersions: "Versiones de contrato", subscriptions: "Suscripciones", subChanges: "Cambios de plan", clients: "Clientes", users: "Usuarios", rolePerms: "Permisos por rol", commissions: "Comisiones", employees: "Equipo", goals: "Metas", pages: "Páginas", alerts: "Alertas", resources: "Recursos", tickets: "Tickets", leads: "Leads", interactions: "Interacciones", plans: "Planes", alertRules: "Reglas", deployments: "Despliegues", sites: "Sitios", system: "Sistema" };
+const TABLE_LABEL = { movements: "Caja · movimientos", documents: "Comprobantes", sessions: "Sesiones de caja", contracts: "Contratos", contractVersions: "Versiones de contrato", subscriptions: "Suscripciones", subChanges: "Cambios de plan", clients: "Clientes", users: "Usuarios", rolePerms: "Permisos por rol", commissions: "Comisiones", employees: "Equipo", goals: "Metas", pages: "Páginas", alerts: "Alertas", resources: "Sistemas", tickets: "Tickets", leads: "Consultas de páginas", interactions: "Interacciones", plans: "Planes", alertRules: "Reglas", deployments: "Despliegues", sites: "Sitios", system: "Sistema" };
 function auditTable(events) {
   const tone = { INSERT: "ok", UPDATE: "warn", DELETE: "crit" };
   return table(["#", "Fecha y hora", "Usuario", "Acción", "Entidad", ">Monto", "Método", "Huella"], events.map((e) => `<tr>

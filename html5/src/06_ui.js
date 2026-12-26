@@ -76,12 +76,12 @@ function toast(msg, kind = "ok") {
 let modalSubmit = null;
 function openModal(title, body, { submit = null, submitLabel = "Guardar", wide = false, footer = null } = {}) {
   modalSubmit = submit;
-  $("#modal-root").innerHTML = `<div class="overlay" data-act="modal-bg"><form class="modal ${wide ? "wide" : ""}" id="modal-form" novalidate>
+  $("#modal-root").innerHTML = `<div class="overlay" data-act="modal-bg"><form class="modal ${wide ? "wide" : ""}" id="modal-form" tabindex="-1" novalidate>
     <div class="modal-h"><h3>${title}</h3><button type="button" class="iconbtn" data-act="modal-close" aria-label="Cerrar">${icon("x")}</button></div>
     <div class="modal-b">${body}</div>
     ${footer ?? (submit ? `<div class="modal-f">${btn("Cancelar", "modal-close", { tone: "ghost" })}<button class="btn primary" type="submit">${submitLabel}</button></div>` : "")}
   </form></div>`;
-  setTimeout(() => $("#modal-form input:not([type=hidden]),#modal-form select,#modal-form textarea")?.focus(), 30);
+  setTimeout(() => { const x = $("#modal-form input:not([type=hidden]),#modal-form select,#modal-form textarea"); (x && x.tagName !== "SELECT" && !/checkbox|radio|date|file/.test(x.type) && !x.value ? x : $("#modal-form"))?.focus(); }, 30);
 }
 const closeModal = () => { $("#modal-root").innerHTML = ""; modalSubmit = null; };
 const formData = (form) => Object.fromEntries(new FormData(form).entries());

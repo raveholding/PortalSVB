@@ -69,8 +69,9 @@ const TIPOS_SIS = { website: "Sistema o sitio web", supabase_project: "Base de d
 const sisNombre = (r) => r.clientId ? clientName(r.clientId) : r.publicName || r.name;
 const sisTipo = (r) => r.clientId ? r.publicName || TIPOS_SIS[r.kind] || r.name : `${TIPOS_SIS[r.kind] || "Sistema"} · ${GRUPOS[grupoDe(r)]}`;
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const sisRepetido = (u, menos) => S.resources.find((r) => r.active && r.id !== menos && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(u));
 function altaSistema(d) {
-  const ya = S.resources.find((r) => r.active && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(d.endpoint)); if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
+  const ya = sisRepetido(d.endpoint); if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }
 /* Tira de 30 días, como una página de estado */

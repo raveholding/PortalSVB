@@ -4,7 +4,7 @@
    acá se simulan con una caminata aleatoria para que el sistema funcione sin backend.
    Botones por recurso: "Simular caída" (deja de latir) y "Estrés" (dispara CPU/memoria/latencia). */
 const MAX_SAMPLES = 120;
-const METRIC_LABEL = { cpu: "CPU", mem: "Memoria", lat: "Latencia" };
+const METRIC_LABEL = { cpu: "CPU", mem: "Memoria", lat: "Tiempo de respuesta" };
 const HEALTH = { operational: ["ok", "Funciona"], degraded: ["warn", "Lento"], down: ["crit", "No funciona"], maintenance: ["info", "Mantenimiento"], unknown: ["", "Sin datos"] };
 const SEV = { critical: ["crit", "Crítica"], warning: ["warn", "Advertencia"], info: ["info", "Info"] };
 
@@ -110,7 +110,7 @@ async function realCheck(r) {
     let status = "operational";
     for (const rule of S.alertRules.filter((x) => x.active && x.metric === "lat")) {
       const fp = `rule:${rule.id}:${r.id}`;
-      if (breaches(rule, S.samples[r.id])) { status = rule.severity === "critical" ? "down" : "degraded"; openAlert(r, fp, rule.severity, `${r.name}: latencia ${rule.op} ${rule.threshold} ms`, `Respuesta en ${res.lat} ms durante ${rule.samples} chequeos`, res.lat, rule.id); }
+      if (breaches(rule, S.samples[r.id])) { status = rule.severity === "critical" ? "down" : "degraded"; openAlert(r, fp, rule.severity, `${sisNombre(r)}: anda lento`, `Tardó ${(res.lat / 1000).toFixed(1).replace(".", ",")} segundos en responder, ${rule.samples} veces seguidas`, res.lat, rule.id); }
       else resolveAlerts(fp);
     }
     if (r.status !== "maintenance" && r.status !== status) db.update("resources", r.id, (() => { const o = { status, statusSince: ts }; if (r.status === "down") o.uptimeDownMs = (r.uptimeDownMs ?? 0) + (Date.now() - new Date(r.statusSince).getTime()); return o; })(), { silent: true });

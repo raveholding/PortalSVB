@@ -46,13 +46,11 @@ const A = {
   "res-pause": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); db.update("resources", r.id, { paused: !r.paused }); if (r.paused) toast(`${r.name} dejó de enviar heartbeat: en ${r.missedBeats * S.settings.heartbeatSec} s se marcará caído`, "warn"); }),
   "res-stress": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); db.update("resources", r.id, { stress: !r.stress }); }),
   "res-maint": (el) => run(() => { need("monitor.manage"); const r = db.get("resources", el.dataset.id); setStatus(r, r.status === "maintenance" ? "unknown" : "maintenance"); db.update("resources", r.id, { status: r.status }); }),
-  rules: () => openModal("Reglas de alerta", `<p class="small muted mb">Se dispara cuando N muestras consecutivas superan el umbral. Crítica ⇒ estado Caído; Advertencia ⇒ Degradado.</p>
-      ${S.alertRules.map((r) => `<div class="row" style="margin-bottom:8px"><input type="checkbox" name="on:${r.id}" ${r.active ? "checked" : ""}><b style="width:80px">${METRIC_LABEL[r.metric]}</b><span>${r.op}</span>
-        <input class="in num" style="width:100px" type="number" name="th:${r.id}" value="${r.threshold}"><span class="small muted">durante</span><input class="in num" style="width:70px" type="number" min="1" max="10" name="n:${r.id}" value="${r.samples}">
-        <select class="in" style="width:auto" name="sev:${r.id}">${opts([["warning", "Advertencia"], ["critical", "Crítica"]], r.severity)}</select></div>`).join("")}`, {
+  rules: () => { const R = S.alertRules.filter((r) => r.metric === "lat" || S.settings.simulate); openModal("Cuándo avisar", `<p class="small muted mb">Si un sistema deja de funcionar, el aviso sale siempre. Acá elegís cuándo avisar porque anda lento.</p>
+      ${R.map((r) => `<div class="fsec regla"><label class="row"><input type="checkbox" name="on:${r.id}" ${r.active ? "checked" : ""}><b>${r.severity === "critical" ? "Muy lento" : "Lento"}${r.metric === "lat" ? "" : " · " + METRIC_LABEL[r.metric]}</b></label><div class="row wrap small">${r.metric === "lat" ? "Tarda más de" : "Pasa de"} <input class="in num" style="width:84px" type="number" min="0.1" step="0.1" aria-label="Límite" name="th:${r.id}" value="${r.metric === "lat" ? r.threshold / 1000 : r.threshold}"> ${r.metric === "lat" ? "segundos" : "%"}, <input class="in num" style="width:64px" type="number" min="1" max="10" aria-label="Revisiones seguidas" name="n:${r.id}" value="${r.samples}"> revisiones seguidas</div></div>`).join("")}`, {
     submit: (f) => { need("monitor.manage"); const d = formData(f);
-      S.alertRules.forEach((r) => db.update("alertRules", r.id, { active: !!d["on:" + r.id], threshold: Number(d["th:" + r.id]), samples: clamp(Number(d["n:" + r.id]), 1, 10), severity: d["sev:" + r.id] }));
-      return "Reglas actualizadas"; } }),
+      R.forEach((r) => { const v = Number(d["th:" + r.id]); if (!(v > 0)) throw new Error("El límite tiene que ser mayor que 0"); db.update("alertRules", r.id, { active: !!d["on:" + r.id], threshold: r.metric === "lat" ? Math.round(v * 1000) : v, samples: clamp(Number(d["n:" + r.id]) || 1, 1, 10) }); });
+      return "Avisos actualizados"; } }); },
 
   /* contratos */
   "ctr-new": () => openModal("Nuevo contrato", `<div class="fgrid">
@@ -71,9 +69,9 @@ const A = {
   "ctr-sign": async (el) => { const who = await ask("¿Quién firma por el cliente? (nombre y cargo)", { input: true, title: "Firma del contrato", ok: "Marcar firmado" }); if (who == null) return; try { signContract(el.dataset.id, who.trim()); toast("Contrato firmado"); contractModal(el.dataset.id); render(); } catch (e) { toast(e.message, "err"); } },
 
   /* CRM */
-  "client-new": () => openModal("Nuevo cliente", clientForm(), { submit: (f) => { const c = saveClient(formData(f)); return `${c.tradeName || c.legalName} agregado`; } }),
+  "client-new": () => openModal("Nuevo cliente", clientForm(), { submit: (f) => { const c = saveClient(leerCliente(f)); return `${c.tradeName || c.legalName} agregado`; } }),
   "client-open": (el) => { closeModal(); location.hash = "#/cliente?id=" + el.dataset.id; },
-  "client-edit": (el) => { const c = db.get("clients", el.dataset.id); openModal("Editar cliente", clientForm(c), { submit: (f) => { saveClient(formData(f), c.id); return "Cliente actualizado"; } }); },
+  "client-edit": (el) => { const c = db.get("clients", el.dataset.id); openModal("Editar cliente", clientForm(c), { submit: (f) => { saveClient(leerCliente(f), c.id); return "Cliente actualizado"; } }); },
   "ci-add": (el) => { try { addInteraction(el.dataset.id, val("ci-kind"), val("ci-subject").trim(), val("ci-body").trim()); toast("Contacto registrado"); closeModal(); render(); } catch (e) { toast(e.message, "err"); } },
   "cm-cancel": async (el) => { if (!(await ask("¿Dar de baja la suscripción?", { ok: "Dar de baja", danger: true }))) return; try { const s = db.get("subscriptions", el.dataset.id); cancelSubscription(s.id); toast("Suscripción cancelada"); render(); } catch (e) { toast(e.message, "err"); } },
   upgrade: async (el) => { const s = db.get("subscriptions", el.dataset.id), p = db.get("plans", el.dataset.plan); if (!(await ask(`Upgrade de ${clientName(s.clientId)} a ${p.name} (${fmt.money(p.price)}/mes).\nDiferencia prorrateada este mes: ${fmt.money(Number(el.dataset.prev), true)}`, { ok: "Aplicar upgrade", title: "Upgrade de plan" }))) return; run(() => changePlan(s.id, p.id), (c) => `Upgrade aplicado · prorrateo ${fmt.money(c.prorated, true)}`); },

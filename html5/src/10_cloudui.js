@@ -363,14 +363,5 @@ Object.assign(A, {
       ${field("Mensaje de bienvenida", `<textarea class="in" name="welcome" rows="2">${esc(ch.welcome)}</textarea>`, "", "full")}</div>`,
       { submit: (f) => { need("inbox.manage"); const d = formData(f); const old = S.settings.channels; S.settings.channels = { ...ch, ...d, whatsapp: (d.whatsapp || "").replace(/\D/g, "") }; audit("UPDATE", "settings", "channels", old, S.settings.channels); save(); PUB.meta = null; return "Canales guardados"; } });
   },
-  "res-edit": (el) => {
-    const r = db.get("resources", el.dataset.id);
-    openModal("Editar recurso", `<div class="fgrid">
-      ${field("Nombre técnico", `<input class="in" name="name" value="${esc(r.name)}">`)}${field("Nombre para el cliente", `<input class="in" name="publicName" value="${esc(r.publicName)}">`)}
-      ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Interno"], ...S.clients.map((c) => [c.id, c.tradeName || c.legalName])], r.clientId || "")}</select>`)}${field("Región", `<input class="in" name="region" value="${esc(r.region)}">`)}
-      ${field("URL o host", `<input class="in" name="endpoint" value="${esc(r.endpoint)}">`, "Si empieza con https:// se chequea de verdad.", "full")}
-      <label class="row small muted full"><input type="checkbox" name="active" ${r.active ? "checked" : ""}> Monitorear este recurso</label></div>`,
-      { submit: (f) => { need("monitor.manage"); const d = formData(f); if (!/^[a-z0-9-]{3,}$/.test(d.name)) throw new Error("Nombre técnico: minúsculas, números y guiones"); db.update("resources", r.id, { name: d.name, publicName: d.publicName, clientId: d.clientId || null, region: d.region, endpoint: d.endpoint.trim(), active: !!d.active }); startMonitor(); return "Recurso actualizado"; } });
-  },
 });
 </script>
