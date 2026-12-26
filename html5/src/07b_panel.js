@@ -5,7 +5,7 @@ const accion = (ic, t, attr, d = "", pri = false) => `<${attr.startsWith("href")
 
 function pendientes() {
   const p = []; const add = (n, t, d, go) => p.push({ n, t, d, go });
-  for (const r of S.resources.filter((r) => r.active)) { const i = info(r); if (i.status === "down") add(2, `${r.publicName || r.name}${r.clientId ? " · " + clientName(r.clientId) : ""} no funciona`, i.error || "No responde", "#/monitor?r=" + r.id); }
+  for (const r of S.resources.filter((r) => r.active)) { const i = info(r); if (i.status === "down") add(2, `${sisNombre(r)}${r.clientId ? " · " + sisTipo(r) : ""}: no funciona`, i.error || "No responde", "#/monitor?r=" + r.id); }
   if (can("crm.read")) for (const c of S.clients.filter((c) => c.status === "active")) {
     const e = subEstado(activeSub(c.id)), go = "#/cliente?id=" + c.id, su = activeSub(c.id), cob = can("billing.manage") && su ? "#/cobros?avisar=" + su.id : go, env = avisadoEste(su) ? " · cobro ya enviado" : " · tocá para mandarle el cobro";
     if (pagoInformado(c.id)) add(2, `${nombreDe(c)} avisó un pago`, "Confirmalo para correr el vencimiento", go);
@@ -122,7 +122,7 @@ function viewCobros() {
 function viewMonitor() {
   const g = UI.sisGrupo ?? "todos", all = S.resources.filter((r) => r.active), manage = can("monitor.manage"), falt = manage ? sistemasFaltantes() : [], k = kpis();
   const orden = { down: 0, degraded: 1, unknown: 2, maintenance: 3, operational: 4 };
-  const L = all.filter((r) => g === "todos" || grupoDe(r) === g).sort((a, b) => orden[info(a).status] - orden[info(b).status] || (a.publicName || a.name).localeCompare(b.publicName || b.name));
+  const L = all.filter((r) => g === "todos" || grupoDe(r) === g).sort((a, b) => orden[info(a).status] - orden[info(b).status] || sisNombre(a).localeCompare(sisNombre(b)) || sisTipo(a).localeCompare(sisTipo(b)));
   const sel = db.get("resources", routeParam("r") || UI.monitorRes), si = sel && info(sel), alerts = [...S.alerts].sort((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 20), samples = sel ? S.samples[sel.id] ?? [] : [];
   if (sel) { UI.monitorRes = sel.id; afterHooks.push(() => drawChart($("#chart"), samples, { key: "lat", warn: 3000, crit: 6000, unit: "ms", max: null })); }
   return ph("Sistemas", "Sistemas de clientes y propios", "Si funcionan, qué versión tienen y cuándo se actualizaron.", sello() + (manage ? btn("Revisar ahora", "sis-revisar") + btn("Agregar sistema", "res-new", { tone: "primary", ic: "plus" }) : "")) +
@@ -131,11 +131,11 @@ function viewMonitor() {
   <div class="row wrap mb between"><div class="tabs">${[["todos", "Todos"], ...Object.entries(GRUPOS)].map(([id, l]) => `<button data-act="sis-grupo" data-id="${id}" class="${id === g ? "on" : ""}">${l} ${id === "todos" ? all.length : all.filter((r) => grupoDe(r) === id).length}</button>`).join("")}</div>
     <input class="in" style="max-width:260px" data-filtra="#sis-tabla tbody tr" placeholder="Buscar sistemas" aria-label="Buscar sistemas"></div>
   <div class="grid g3"><div class="card span2"><div class="tw"><table id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map((r) => { const i = info(r);
-    return `<tr class="${r.id === sel?.id ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${r.id}">${esc(r.publicName || r.name)}</a><div class="s">${esc(r.clientId ? clientName(r.clientId) : GRUPOS[grupoDe(r)])}</div></td>
+    return `<tr class="${r.id === sel?.id ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${r.id}">${esc(sisNombre(r))}</a><div class="s">${esc(sisTipo(r))}</div></td>
     <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${i.version ? `<span class="t">V${esc(i.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${i.actualizado ? fmt.rel(i.actualizado) : ""}</div></td>
-    <td data-l="30 días" class="num">${pct(i.up)}</td><td class="right nowrap">${isHttpRes(r) ? `<a class="btn sm ghost" href="${esc(r.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(r.publicName || r.name)}">${icon("eye")}</a>` : ""}${manage ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
+    <td data-l="30 días" class="num">${pct(i.up)}</td><td class="right nowrap">${isHttpRes(r) ? `<a class="btn sm ghost" href="${esc(r.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(sisNombre(r))}, ${esc(sisTipo(r))}">${icon("eye")}</a>` : ""}${manage ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
   <div class="grid" style="align-content:start">
-    ${sel ? card(esc(sel.publicName || sel.name), `<div class="card-b"><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
+    ${sel ? card(esc(sisNombre(sel)), `<div class="card-b"><p class="small muted" style="margin:0 0 8px">${esc(sisTipo(sel))}</p><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
     ${card("Alertas", `<ul class="list" style="max-height:420px;overflow:auto">${alerts.map((a) => `<li style="${a.status === "resolved" ? "opacity:.6" : ""}"><div class="row">${mapPill(SEV, a.severity)}<span class="xs subtle" style="margin-left:auto">${fmt.rel(a.openedAt)}</span></div><div class="small" style="margin-top:6px">${esc(a.title)}</div><div class="row between xs subtle"><span>${a.status === "resolved" ? "Resuelta " + fmt.rel(a.resolvedAt) : a.status === "acknowledged" ? "La tomó " + esc(userName(a.ackBy)) : "Abierta"}</span>${manage && a.status === "open" ? btn("Tomar", "ack", { sm: true, data: { id: a.id } }) : ""}</div></li>`).join("") || '<li class="empty">Sin alertas</li>'}</ul>`, { action: manage ? btn("Reglas", "rules", { sm: true, tone: "ghost" }) : "" })}
   </div></div>`;
 }
@@ -144,7 +144,7 @@ function sistemaForm(r = {}) {
     ${field("Dirección (https://…) *", `<input class="in" name="endpoint" type="url" value="${esc(r.endpoint)}">`)}
     ${field("Cliente", `<select class="in" name="clientId">${opts([["", "Ninguno"], ...S.clients.map((c) => [c.id, nombreDe(c)])], r.clientId)}</select>`)}
     ${field("Grupo, si no es de un cliente", `<select class="in" name="grupo">${opts([["propio", "Propio"], ["sinasignar", "Sin asignar"], ["demo", "Demo"]], r.grupo)}</select>`)}
-    ${field("Tipo", `<select class="in" name="kind">${opts([["website", "Sistema o sitio web"], ["supabase_project", "Base de datos en la nube"], ["api", "API"], ["server", "Servidor"], ["database", "Base de datos"], ["worker", "Proceso"]], r.kind)}</select>`)}</div>
+    ${field("Tipo", `<select class="in" name="kind">${opts(Object.entries(TIPOS_SIS), r.kind)}</select>`)}</div>
     ${r.id ? "" : '<p class="xs subtle">Para que quede vigilado 24/7, su dirección también tiene que estar en monitor/sistemas.json. Si no, se revisa mientras el portal esté abierto.</p>'}`;
 }
 function leerSistema(f) {

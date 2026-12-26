@@ -193,6 +193,9 @@ with sync_playwright() as p:
             g_ = pagina(an, al, "#/pagar?m=70000&c=Taller%20Uno%20%3Cb%3E", (FB % (json.dumps(P_), "x", "false")).replace("cb(a.currentUser = {", "cb(null && {")); g_.wait_for_timeout(900); x_ = g_.inner_text("#root")
             ver("negocio.demo.px" in x_ and "$ 70.000" in x_.replace("\u00a0", " ") and "Taller Uno <b>" in x_ and "Persona Demo" in x_, "pagar: página pública sin iniciar sesión " + x_[:200]); foto(g_, f"pagar-{an}"); g_.close()
         ver([pg_ for pg_ in [w_.evaluate("[1, 21, 100, 101, 1000, 21000, 87500, 119000, 1000000, 2500000].map(enLetras).join('|')")]][0] == "un|veintiún|cien|ciento un|mil|veintiún mil|ochenta y siete mil quinientos|ciento diecinueve mil|un millón de|dos millones quinientos mil", "importe en letras")
+        # lista de sistemas: arriba el cliente, abajo el tipo
+        l_ = pagina(390, 844, "", FB % (json.dumps({**V, "svbd_resources/n1": {"id": "n1", "name": "nube", "publicName": "Base de datos en la nube", "endpoint": "https://x.supabase.co", "kind": "supabase_project", "grupo": "cliente", "clientId": "c1", "active": True}}), "vincularbusiness@gmail.com", "true")); l_.wait_for_timeout(2600); l_.evaluate("location.hash='#/monitor?r=n1'"); l_.wait_for_timeout(400)
+        f_ = l_.locator("#sis-tabla tr.sel td").first; ver(f_.locator(".t").inner_text() == l_.evaluate("clientName('c1')") and f_.locator(".s").inner_text() == "Base de datos en la nube", "sistemas: cliente arriba y tipo abajo"); foto(l_, "sistemas-390"); l_.close()
         # sistemas retirados: se dan de baja solos y no se ofrecen de nuevo; los vigentes quedan
         R_ = copy.deepcopy(V)
         for i_, u_ in (("rv1", "https://pos-vb.vercel.app/"), ("rv2", "https://diparma.vercel.app/"), ("rv3", "https://yendo-vincular.vercel.app/")): R_["svbd_resources/" + i_] = {"id": i_, "name": i_, "publicName": i_, "endpoint": u_, "kind": "website", "grupo": "propio", "clientId": None, "active": True}

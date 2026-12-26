@@ -33,7 +33,7 @@ function aplicarVigilancia(r) {
   S.samples[r.id] = e.m.filter((x) => x[1] != null).map(([ts, lat]) => ({ ts, cpu: null, mem: null, lat }));
   const st = info(r).status;
   if (r.status !== st) db.update("resources", r.id, { status: st, statusSince: e.desde }, { silent: true });
-  if (st === "down") openAlert(r, "hb:" + r.id, "critical", `${r.publicName || r.name}: no funciona`, `${e.error} · ${r.endpoint}`); else resolveAlerts("hb:" + r.id);
+  if (st === "down") openAlert(r, "hb:" + r.id, "critical", `${sisNombre(r)}${r.clientId ? " · " + sisTipo(r) : ""}: no funciona`, `${e.error} · ${r.endpoint}`); else resolveAlerts("hb:" + r.id);
   return true;
 }
 
@@ -49,6 +49,10 @@ const SISTEMAS_VB = /*SISTEMAS*/[];
 const RETIRADOS = new Set(["pos-vb.vercel.app", "diparma.vercel.app", "raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
 function quitarRetirados() { for (const r of S.resources.filter((r) => r.active && RETIRADOS.has(claveUrl(r.endpoint)))) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } }
 const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
+/* En las listas del equipo: arriba de quién es, abajo qué es. Los que no son de un cliente llevan su propio nombre. */
+const TIPOS_SIS = { website: "Sistema o sitio web", supabase_project: "Base de datos en la nube", api: "API", server: "Servidor", database: "Base de datos", worker: "Proceso" };
+const sisNombre = (r) => r.clientId ? clientName(r.clientId) : r.publicName || r.name;
+const sisTipo = (r) => r.clientId ? r.publicName || TIPOS_SIS[r.kind] || r.name : `${TIPOS_SIS[r.kind] || "Sistema"} · ${GRUPOS[grupoDe(r)]}`;
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
