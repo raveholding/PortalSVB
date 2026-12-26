@@ -47,7 +47,22 @@ const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente"
 const SISTEMAS_VB = /*SISTEMAS*/[];
 /* El portero dejó de publicarse suelto: pasa a formar parte del sistema de seguridad integral */
 const RETIRADOS = new Set(["pos-vb.vercel.app", "diparma.vercel.app", "raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
-function quitarRetirados() { for (const r of S.resources.filter((r) => r.active && RETIRADOS.has(claveUrl(r.endpoint)))) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } }
+function quitarRetirados() { for (const r of S.resources.filter((r) => r.active && RETIRADOS.has(claveUrl(r.endpoint)))) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } quitarRepetidos(); }
+/* Una misma dirección se vigila una sola vez. Queda la ficha cargada por el equipo antes que la de la carga inicial, y la que tiene cliente. */
+function quitarRepetidos() {
+  const g = {}; for (const r of S.resources) if (r.active && claveUrl(r.endpoint)) (g[claveUrl(r.endpoint)] ??= []).push(r);
+  for (const [k, L] of Object.entries(g)) { if (L.length < 2) continue;
+    const peso = (r) => (r.clientId ? 0 : 2) + (r.id === "r-" + strHash(k) ? 1 : 0); L.sort((a, b) => peso(a) - peso(b) || String(a.id).localeCompare(String(b.id)));
+    for (const r of L.slice(1)) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } }
+}
+/* Un renglón por cliente, con todos sus sistemas adentro; los que no son de un cliente van uno por renglón. */
+const ORDEN_SIS = { down: 0, degraded: 1, unknown: 2, maintenance: 3, operational: 4 };
+function sisPorCliente(L) {
+  const g = new Map(); for (const r of L) { const k = r.clientId || r.id; g.has(k) ? g.get(k).push(r) : g.set(k, [r]); }
+  return [...g.values()].map((R) => { R.sort((a, b) => (a.kind === "supabase_project") - (b.kind === "supabase_project") || sisTipo(a).localeCompare(sisTipo(b)));
+    const peor = [...R].sort((a, b) => ORDEN_SIS[info(a).status] - ORDEN_SIS[info(b).status])[0]; return { R, peor, nombre: sisNombre(R[0]) }; })
+    .sort((a, b) => ORDEN_SIS[info(a.peor).status] - ORDEN_SIS[info(b.peor).status] || a.nombre.localeCompare(b.nombre));
+}
 const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
 /* En las listas del equipo: arriba de quién es, abajo qué es. Los que no son de un cliente llevan su propio nombre. */
 const TIPOS_SIS = { website: "Sistema o sitio web", supabase_project: "Base de datos en la nube", api: "API", server: "Servidor", database: "Base de datos", worker: "Proceso" };
@@ -55,6 +70,7 @@ const sisNombre = (r) => r.clientId ? clientName(r.clientId) : r.publicName || r
 const sisTipo = (r) => r.clientId ? r.publicName || TIPOS_SIS[r.kind] || r.name : `${TIPOS_SIS[r.kind] || "Sistema"} · ${GRUPOS[grupoDe(r)]}`;
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {
+  const ya = S.resources.find((r) => r.active && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(d.endpoint)); if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }
 /* Tira de 30 días, como una página de estado */

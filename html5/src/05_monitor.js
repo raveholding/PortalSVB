@@ -118,7 +118,7 @@ async function realCheck(r) {
     r.fails = (r.fails ?? 0) + 1;
     if (r.fails >= 2 && r.status !== "down" && r.status !== "maintenance") {
       db.update("resources", r.id, { status: "down", statusSince: ts }, { silent: true });
-      openAlert(r, "hb:" + r.id, "critical", `${r.name}: no responde`, `${res.error} · ${r.endpoint}`);
+      openAlert(r, "hb:" + r.id, "critical", `${sisNombre(r)}${r.clientId ? " · " + sisTipo(r) : ""}: no responde`, `${res.error} · ${r.endpoint}`);
     }
   }
 }

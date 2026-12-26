@@ -2822,7 +2822,7 @@ async function realCheck(r) {
     r.fails = ((_b = r.fails) != null ? _b : 0) + 1;
     if (r.fails >= 2 && r.status !== "down" && r.status !== "maintenance") {
       db.update("resources", r.id, { status: "down", statusSince: ts }, { silent: true });
-      openAlert(r, "hb:" + r.id, "critical", `${r.name}: no responde`, `${res.error} · ${r.endpoint}`);
+      openAlert(r, "hb:" + r.id, "critical", `${sisNombre(r)}${r.clientId ? " · " + sisTipo(r) : ""}: no responde`, `${res.error} · ${r.endpoint}`);
     }
   }
 }
@@ -2927,6 +2927,34 @@ function quitarRetirados() {
     resolveAlerts("hb:" + r.id);
     db.update("resources", r.id, { active: false });
   }
+  quitarRepetidos();
+}
+function quitarRepetidos() {
+  var _a, _b;
+  const g = {};
+  for (const r of S.resources) if (r.active && claveUrl(r.endpoint)) ((_b = g[_a = claveUrl(r.endpoint)]) != null ? _b : g[_a] = []).push(r);
+  for (const [k, L] of Object.entries(g)) {
+    if (L.length < 2) continue;
+    const peso = (r) => (r.clientId ? 0 : 2) + (r.id === "r-" + strHash(k) ? 1 : 0);
+    L.sort((a, b) => peso(a) - peso(b) || String(a.id).localeCompare(String(b.id)));
+    for (const r of L.slice(1)) {
+      resolveAlerts("hb:" + r.id);
+      db.update("resources", r.id, { active: false });
+    }
+  }
+}
+const ORDEN_SIS = { down: 0, degraded: 1, unknown: 2, maintenance: 3, operational: 4 };
+function sisPorCliente(L) {
+  const g = /* @__PURE__ */ new Map();
+  for (const r of L) {
+    const k = r.clientId || r.id;
+    g.has(k) ? g.get(k).push(r) : g.set(k, [r]);
+  }
+  return [...g.values()].map((R) => {
+    R.sort((a, b) => (a.kind === "supabase_project") - (b.kind === "supabase_project") || sisTipo(a).localeCompare(sisTipo(b)));
+    const peor = [...R].sort((a, b) => ORDEN_SIS[info(a).status] - ORDEN_SIS[info(b).status])[0];
+    return { R, peor, nombre: sisNombre(R[0]) };
+  }).sort((a, b) => ORDEN_SIS[info(a.peor).status] - ORDEN_SIS[info(b.peor).status] || a.nombre.localeCompare(b.nombre));
 }
 const sistemasFaltantes = () => {
   const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint)));
@@ -2937,6 +2965,8 @@ const sisNombre = (r) => r.clientId ? clientName(r.clientId) : r.publicName || r
 const sisTipo = (r) => r.clientId ? r.publicName || TIPOS_SIS[r.kind] || r.name : `${TIPOS_SIS[r.kind] || "Sistema"} · ${GRUPOS[grupoDe(r)]}`;
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
 function altaSistema(d) {
+  const ya = S.resources.find((r) => r.active && claveUrl(r.endpoint) && claveUrl(r.endpoint) === claveUrl(d.endpoint));
+  if (ya) throw new Error(`Esa dirección ya está cargada: ${sisNombre(ya)}`);
   return db.insert("resources", { name: d.name, publicName: d.publicName, kind: d.kind, clientId: d.clientId || null, grupo: d.clientId ? "cliente" : d.grupo || "propio", endpoint: d.endpoint, region: d.region || "", base: { cpu: 10, mem: 20, lat: 150 }, status: "unknown", statusSince: nowISO(), lastBeat: null, active: true, paused: false, stress: false, missedBeats: 3, uptimeDownMs: 0 });
 }
 function tira30(i) {
@@ -4795,21 +4825,20 @@ function viewCobros() {
 function viewMonitor() {
   var _a, _b, _c, _d, _e;
   const g = (_a = UI.sisGrupo) != null ? _a : "todos", all = S.resources.filter((r) => r.active), manage = can("monitor.manage"), falt = manage ? sistemasFaltantes() : [], k = kpis();
-  const orden = { down: 0, degraded: 1, unknown: 2, maintenance: 3, operational: 4 };
-  const L = all.filter((r) => g === "todos" || grupoDe(r) === g).sort((a, b) => orden[info(a).status] - orden[info(b).status] || sisNombre(a).localeCompare(sisNombre(b)) || sisTipo(a).localeCompare(sisTipo(b)));
+  const L = sisPorCliente(all.filter((r) => g === "todos" || grupoDe(r) === g)), cuenta = (id) => sisPorCliente(all.filter((r) => id === "todos" || grupoDe(r) === id)).length;
   const sel = db.get("resources", routeParam("r") || UI.monitorRes), si = sel && info(sel), alerts = [...S.alerts].sort((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 20), samples = sel ? (_b = S.samples[sel.id]) != null ? _b : [] : [];
   if (sel) {
     UI.monitorRes = sel.id;
     afterHooks.push(() => drawChart($("#chart"), samples, { key: "lat", warn: 3e3, crit: 6e3, unit: "ms", max: null }));
   }
   return ph("Sistemas", "Sistemas de clientes y propios", "Si funcionan, qué versión tienen y cuándo se actualizaron.", sello() + (manage ? btn("Revisar ahora", "sis-revisar") + btn("Agregar sistema", "res-new", { tone: "primary", ic: "plus" }) : "")) + (falt.length ? `<div class="notice row between wrap"><span>Hay ${falt.length} sistemas publicados que todavía no están en el portal (${falt.filter((x) => x.grupo === "demo").length} son demos).</span>${btn("Elegir cuáles agregar", "sis-importar", { sm: true })}</div>` : "") + `<div class="grid g4 mb">${kpi("Funcionan", (_c = k.resCount.operational) != null ? _c : 0)}${kpi("Lentos", (_d = k.resCount.degraded) != null ? _d : 0, "", k.resCount.degraded ? "warn" : "")}${kpi("No funcionan", (_e = k.resCount.down) != null ? _e : 0, "", k.resCount.down ? "crit" : "")}${kpi("Última versión VB", ultimaVB() ? "V" + ultimaVB() : "—", ((n) => n ? `${n} ${n === 1 ? "sistema tiene" : "sistemas tienen"} una anterior` : "")(all.filter((r) => atrasada(info(r).version)).length))}</div>
-  <div class="row wrap mb between"><div class="tabs">${[["todos", "Todos"], ...Object.entries(GRUPOS)].map(([id, l]) => `<button data-act="sis-grupo" data-id="${id}" class="${id === g ? "on" : ""}">${l} ${id === "todos" ? all.length : all.filter((r) => grupoDe(r) === id).length}</button>`).join("")}</div>
+  <div class="row wrap mb between"><div class="tabs">${[["todos", "Todos"], ...Object.entries(GRUPOS)].map(([id, l]) => `<button data-act="sis-grupo" data-id="${id}" class="${id === g ? "on" : ""}">${l} ${cuenta(id)}</button>`).join("")}</div>
     <input class="in" style="max-width:260px" data-filtra="#sis-tabla tbody tr" placeholder="Buscar sistemas" aria-label="Buscar sistemas"></div>
-  <div class="grid g3"><div class="card span2"><div class="tw"><table id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map((r) => {
-    const i = info(r);
-    return `<tr class="${r.id === (sel == null ? void 0 : sel.id) ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${r.id}">${esc(sisNombre(r))}</a><div class="s">${esc(sisTipo(r))}</div></td>
-    <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${i.version ? `<span class="t">V${esc(i.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${i.actualizado ? fmt.rel(i.actualizado) : ""}</div></td>
-    <td data-l="30 días" class="num">${pct(i.up)}</td><td class="right nowrap">${isHttpRes(r) ? `<a class="btn sm ghost" href="${esc(r.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(sisNombre(r))}, ${esc(sisTipo(r))}">${icon("eye")}</a>` : ""}${manage ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</td></tr>`;
+  <div class="grid g3"><div class="card span2"><div class="tw"><table id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map(({ R, peor, nombre }) => {
+    const i = info(peor), v = R.map(info).find((x) => x.version) || R.map(info).find((x) => x.actualizado) || {}, varios = R.length > 1, up = R.map((r) => info(r).up).filter((x) => x != null), web = R.find(isHttpRes);
+    return `<tr class="${R.some((r) => r.id === (sel == null ? void 0 : sel.id)) ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${peor.id}">${esc(nombre)}</a><div class="s" style="white-space:normal;max-width:170px">${esc(R.map(sisTipo).join(" · "))}</div></td>
+    <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${varios && i.status !== "operational" ? esc(sisTipo(peor)) + " · " : i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${v.version ? `<span class="t">V${esc(v.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${v.actualizado ? fmt.rel(v.actualizado) : ""}</div></td>
+    <td data-l="30 días" class="num">${pct(up.length ? Math.min(...up) : null)}</td><td class="right nowrap">${web ? `<a class="btn sm ghost" href="${esc(web.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(nombre)}">${icon("eye")}</a>` : ""}${varios ? btn("Ver", "sis-ver", { sm: true, data: { id: R[0].clientId } }) : manage ? btn("Editar", "res-edit", { sm: true, data: { id: peor.id } }) : ""}</td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
   <div class="grid" style="align-content:start">
     ${sel ? card(esc(sisNombre(sel)), `<div class="card-b"><p class="small muted" style="margin:0 0 8px">${esc(sisTipo(sel))}</p><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
@@ -5006,6 +5035,13 @@ Object.assign(A, {
     startMonitor();
     toast(vigilanciaAlDia() ? "Estado actualizado" : "Sin datos de la vigilancia 24/7: se revisa desde este equipo", vigilanciaAlDia() ? "ok" : "warn");
     render();
+  },
+  "sis-ver": (el) => {
+    const R = (sisPorCliente(S.resources.filter((r) => r.active && r.clientId === el.dataset.id))[0] || { R: [] }).R;
+    openModal(`Sistemas de ${esc(clientName(el.dataset.id))}`, `<ul class="list">${R.map((r) => {
+      const i = info(r);
+      return `<li><div class="row between wrap"><span class="grow"><b>${esc(sisTipo(r))}</b><div class="xs subtle">${i.version ? "V" + esc(i.version) + " · " : ""}revisado ${fmt.rel(i.last)} · ${pct(i.up)} en 30 días</div></span>${mapPill(HEALTH, i.status)}</div><div class="row wrap" style="margin-top:8px">${isHttpRes(r) ? `<a class="btn sm" href="${esc(r.endpoint)}" target="_blank" rel="noopener">Abrir</a>` : ""}${can("monitor.manage") ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</div></li>`;
+    }).join("")}</ul>`, { footer: `<div class="modal-f">${btn("Cerrar", "modal-close", { tone: "ghost" })}</div>` });
   },
   "sis-importar": () => {
     const L = sistemasFaltantes();
