@@ -92,6 +92,25 @@ async function run(fn, okMsg) {
   catch (e) { toast(e.message || String(e), "err"); return null; }
 }
 
+/* ───── Búsqueda: una sola regla para todo el portal ─────
+   Sin acentos ni mayúsculas, en cualquier orden, y encuentra «diparma» en «Di Parma». Con 1 o 2 letras busca comienzos de palabra. */
+const plano = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/* 0 = no coincide; más alto = más parecido. Lo primero que se pasa es el nombre; lo demás, datos secundarios. */
+function parecido(q, nombre, ...otros) {
+  const b = plano(q); if (!b) return String(q ?? "").trim() ? 0 : 1; const n = plano(nombre), j = b.replace(/ /g, "");
+  const palabra = (t, w) => (" " + t).includes(" " + w), pegado = (t) => { const P = t.split(" "); return P.some((_, i) => P.slice(i).join("").startsWith(j)); };
+  if (n === b) return 6; if (n.startsWith(b) || (j.length > 2 && n.replace(/ /g, "").startsWith(j))) return 5;
+  const T = b.split(" "); if (T.every((w) => palabra(n, w))) return 4; if (j.length > 2 && pegado(n)) return 4; if (T.every((w) => w.length > 2 && n.includes(w))) return 3;
+  const O = otros.map(plano).filter(Boolean), todo = [n, ...O].join(" "); if (T.every((w) => w.length > 2 ? todo.includes(w) : palabra(todo, w))) return 2;
+  return j.length > 2 && O.some((t) => pegado(t) || (/^\d{4,}$/.test(j) && t.replace(/ /g, "").includes(j))) ? 1 : 0;
+}
+/* Cuadros de búsqueda de las listas: esconden filas sin volver a dibujar. Las de otras pestañas (data-fuera) aparecen sólo al buscar. */
+function filtrarLista(inp) {
+  const v = inp.value.trim(), corta = plano(v).length < 3; let n = 0;
+  $$(inp.dataset.filtra).forEach((x) => { if (x.classList.contains("vbt-empty")) return; const txt = (x.cells?.length ? [...x.cells] : [x]).map((c) => c.innerText || c.textContent); x.hidden = v ? !parecido(v, txt[0], ...(corta ? [] : txt.slice(1)), x.dataset.busca) : x.dataset.fuera != null; if (!x.hidden) n++; });
+  const no = $("[data-sin-res]"); if (no) no.hidden = !v || n > 0;
+}
+
 /* Router */
 const ROUTES = [
   { id: "dashboard", label: "Resumen", ic: "dashboard", perm: null, g: "" },

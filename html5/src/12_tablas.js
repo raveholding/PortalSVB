@@ -65,17 +65,17 @@
     ordenar(tb, key); tarjetas(tb);
     const hid = (st.cols || autoHide(tb)).filter((i) => C[i] && !C[i].fixed); cols(tb, hid);
     const R = filas(tb), vis0 = R.filter((r) => !r.hidden), cats = [], dts = [];
-    for (const c of C) { if (c.fixed || c.i === ni) continue; const V = new Map(); let n = 0, d = 0; for (const r of R) { const v = cv(r.cells[c.i]); if (!v || /^[—–-]$/.test(v)) continue; n++; if (pDate(v) != null) d++; V.set(v, (V.get(v) || 0) + 1); }
+    for (const c of C) { if (c.fixed || c.i === ni) continue; const V = new Map(); let n = 0, d = 0; for (const r of R) { if (r.dataset.fuera != null) continue; const v = cv(r.cells[c.i]); if (!v || /^[—–-]$/.test(v)) continue; n++; if (pDate(v) != null) d++; V.set(v, (V.get(v) || 0) + 1); }
       if (n && d / n >= .6) dts.push(c); else if (V.size >= 2 && V.size <= 15 && n >= 3 && [...V.values()].some((x) => x > 1)) cats.push({ ...c, vals: [...V.keys()].sort(COL.compare) }); }
     const pass = (r) => { for (const [i, v] of Object.entries(st.f)) if (v && cv(r.cells[+i]) !== v) return false; if (st.d && (st.d.a || st.d.b)) { const t = pDate(cv(r.cells[st.d.c])); if (t == null || (st.d.a && t < st.d.a) || (st.d.b && t > st.d.b)) return false; } return true; };
     const vis = vis0.filter(pass), n = vis.length, ps = st.ps || n || 1, pages = Math.max(1, Math.ceil(n / ps)); st.pg = Math.max(0, Math.min(st.pg, pages - 1)); const from = st.pg * ps, on = new Set(vis.slice(from, from + ps));
     R.forEach((r) => r.classList.toggle("vbt-h", !on.has(r)));
     const nf = Object.values(st.f).filter(Boolean).length, hayF = nf || st.d && (st.d.a || st.d.b); tb.querySelector("tr.vbt-empty")?.remove();
-    if (!n) { const e = document.createElement("tr"); e.className = "vbt-empty"; e.innerHTML = `<td colspan="${C.length}" class="empty">No hay filas con ${hayF ? `esos filtros. <button type="button" class="vbt-b" data-vbt="clr">Quitar filtros</button>` : "esa búsqueda."}</td>`; tb.tBodies[0].append(e); }
+    if (!n) { const e = document.createElement("tr"); e.className = "vbt-empty"; e.innerHTML = `<td colspan="${C.length}" class="empty">No hay filas con ${hayF ? `esos filtros. <button type="button" class="vbt-b" data-vbt="clr">Quitar filtros</button>` : document.querySelector("#view [data-filtra]")?.value.trim() ? "esa búsqueda." : "ese estado."}</td>`; tb.tBodies[0].append(e); }
     const b = (k, l, act, num) => `<button type="button" class="vbt-b ${act ? "on" : ""}" data-vbt="${k}" aria-haspopup="true" aria-label="${l}" title="${l}">${ico[k]}<span>${l}</span>${num ? `<em>${num}</em>` : ""}</button>`;
     tools.innerHTML = (cats.length ? b("f", "Filtrar", nf, nf) : "") + b("c", "Columnas", hid.length, hid.length) + (dts.length ? b("d", "Fecha", st.d && (st.d.a || st.d.b)) : "") + b("e", "Exportar");
     tb._v = { key, cats, dts, C, hid, vis };
-    pg.hidden = R.length <= 10 && !hayF; if (pg.hidden) { pg.innerHTML = ""; return; }
+    pg.hidden = vis0.length <= 10 && !hayF; if (pg.hidden) { pg.innerHTML = ""; return; }
     const nb = [], add = (i) => nb.push(`<button type="button" data-vbt="p" data-p="${i}" class="${i === st.pg ? "on" : ""}" aria-label="Página ${i + 1}" ${i === st.pg ? 'aria-current="page"' : ""}>${i + 1}</button>`);
     if (pages <= 6) for (let i = 0; i < pages; i++) add(i); else { add(0); if (st.pg > 2) nb.push("<span>…</span>"); for (let i = Math.max(1, st.pg - 1); i <= Math.min(pages - 2, st.pg + 1); i++) add(i); if (st.pg < pages - 3) nb.push("<span>…</span>"); add(pages - 1); }
     pg.innerHTML = `<span>${n ? `Mostrando ${from + 1} a ${Math.min(n, from + ps)} de ${n}` : "Sin resultados"}</span>${pages > 1 ? `<nav aria-label="Páginas"><button type="button" data-vbt="p" data-p="${st.pg - 1}" ${st.pg ? "" : "disabled"} aria-label="Anterior">‹</button>${nb.join("")}<button type="button" data-vbt="p" data-p="${st.pg + 1}" ${st.pg < pages - 1 ? "" : "disabled"} aria-label="Siguiente">›</button></nav>` : ""}<label>Filas <select class="in" data-vbt-ps aria-label="Filas por página">${PS.map((x) => `<option value="${x}" ${x === st.ps ? "selected" : ""}>${x || "Todas"}</option>`).join("")}</select></label>`;

@@ -222,11 +222,11 @@ function viewInbox() {
   if (!INBOX.unsub) inboxListen();
   const ch = S.settings.channels || {};
   const want = routeParam("c"); if (want) INBOX.sel = want;
-  const q = INBOX.q.toLowerCase();
-  const publico = INBOX.list.filter((c) => c.topic !== "free"), list = publico.filter((c) => (INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter)) && (!q || [c.name, c.phone, c.email, c.business].join(" ").toLowerCase().includes(q)));
+  const publico = INBOX.list.filter((c) => c.topic !== "free"), list = publico.filter((c) => (INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter)));
   const sel = INBOX.list.find((c) => c.id === INBOX.sel) || null;
   if (sel && sel.unreadStaff) { const { fs } = Cloud.fb; fs.updateDoc(fs.doc(Cloud.db, "svb_inbox", sel.id), { unreadStaff: false }).catch(() => { }); }
   const link = location.origin + location.pathname + "#/contacto";
+  if (INBOX.q) afterHooks.push(() => { const x = $("#ib-q"); x && filtrarLista(x); });
   afterHooks.push(() => { const t = $("#ib-thread"); if (t) t.scrollTop = t.scrollHeight; });
   const k = { new: publico.filter((c) => c.status === "new").length, open: publico.filter((c) => c.status === "open").length, today: publico.filter((c) => Date.now() - c.createdAt < 864e5).length, unread: inboxUnread() };
   const quick = ["¡Hola! Gracias por escribirnos. ¿En qué te podemos ayudar?", "Ya lo estamos revisando, te aviso apenas esté.", "¿Te parece si coordinamos una llamada? Pasame un horario.", "¡Listo! Quedó resuelto. Cualquier cosa nos escribís."];
@@ -235,8 +235,8 @@ function viewInbox() {
   `<div class="grid g4 mb">${kpi("Sin leer", k.unread, "", k.unread ? "warn" : "ok")}${kpi("Nuevas", k.new)}${kpi("En curso", k.open)}${kpi("Últimas 24 h", k.today)}</div>
   <div class="inbox">
     <div class="card"><div style="padding:12px;border-bottom:1px solid var(--line)"><div class="tabs mb" style="margin-bottom:10px">${[["open", "Abiertas"], ["new", "Nuevas"], ["resolved", "Resueltas"], ["all", "Todas"]].map(([kk, l]) => `<button data-act="ib-filter" data-id="${kk}" class="${INBOX.filter === kk ? "on" : ""}">${l}</button>`).join("")}</div>
-      <input class="in" id="ib-q" placeholder="Buscar por nombre, teléfono, email…" value="${esc(INBOX.q)}" autocomplete="off"></div>
-      <div class="inbox-list">${!INBOX.loaded ? `<div class="empty" style="padding:30px;text-align:center"><div class="spin"></div></div>` : list.length ? list.map((c) => `<a class="conv ${c.id === INBOX.sel ? "on" : ""} ${c.unreadStaff && c.status !== "resolved" ? "unread" : ""}" data-act="ib-open" data-id="${c.id}">
+      <input class="in" id="ib-q" data-filtra=".inbox-list .conv" placeholder="Buscar por nombre, teléfono, email…" value="${esc(INBOX.q)}" autocomplete="off"></div>
+      <div class="inbox-list"><div class="empty" data-sin-res hidden style="padding:30px;text-align:center">No hay consultas con esa búsqueda.</div>${!INBOX.loaded ? `<div class="empty" style="padding:30px;text-align:center"><div class="spin"></div></div>` : list.length ? list.map((c) => `<a class="conv ${c.id === INBOX.sel ? "on" : ""} ${c.unreadStaff && c.status !== "resolved" ? "unread" : ""}" data-act="ib-open" data-id="${c.id}" data-busca="${esc([c.phone, c.email, c.business].filter(Boolean).join(" · "))}">
         <div class="n"><span>${esc(c.name)}${c.business ? ` <span class="xs subtle">· ${esc(c.business)}</span>` : ""}</span></div>
         <div class="p">${c.lastFrom === "staff" ? "Vos: " : ""}${esc(c.messages?.[c.messages.length - 1]?.body || "")}</div>
         <div class="row between" style="margin-top:6px">${mapPill(IB_ST, c.status)}<span class="xs subtle">${fmt.rel(new Date(c.updatedAt).toISOString())}</span></div></a>`).join("") : `<div class="empty" style="padding:30px;text-align:center">Sin consultas${INBOX.filter !== "all" ? " en este filtro" : ""}.<div class="xs subtle" style="margin-top:6px">Compartí el enlace público en tu WhatsApp, Instagram o sitio.</div></div>`}</div></div>
@@ -274,29 +274,20 @@ async function inboxStatus(id, status) {
 /* ───── Paleta de comandos (Ctrl+K) ───── */
 const PAL = { open: false, q: "", i: 0 };
 function palItems() {
-  const q = PAL.q.toLowerCase().trim(), out = [];
-  for (const r of ROUTES.filter((x) => !x.oculta).filter((x) => !x.perm || can(x.perm))) out.push({ ic: r.ic, t: r.label, hint: "Ir", go: "#/" + r.id });
-  if (can("crm.read")) for (const c of S.clients) out.push({ ic: "crm", t: c.tradeName || c.legalName, hint: "Cliente", go: "#/crm", client: c.id });
-  out.push({ ic: "chat", t: "Página pública de atención", hint: "Abrir", go: "#/contacto" });
-  out.push({ ic: themeIsLight() ? "moon" : "sun", t: "Cambiar tema claro/oscuro", hint: "Acción", act: "theme" });
-  if (!isStandalone()) out.push({ ic: "install", t: "Instalar la app", hint: "Acción", act: "install" });
-  out.push({ ic: "logout", t: "Cerrar sesión", hint: "Acción", act: "logout" });
-  return (q ? out.filter((x) => x.t.toLowerCase().includes(q)) : out).slice(0, 12);
+  const q = PAL.q.trim(), ac = [{ ic: "chat", t: "Página pública de atención", s: "Abrir", go: "#/contacto" }, { ic: themeIsLight() ? "moon" : "sun", t: "Cambiar tema claro/oscuro", s: "Acción", act: "theme" }];
+  if (!isStandalone()) ac.push({ ic: "install", t: "Instalar la app", s: "Acción", act: "install" }); ac.push({ ic: "logout", t: "Cerrar sesión", s: "Acción", act: "logout" });
+  if (!q) return [...ROUTES.filter((x) => !x.oculta && (!x.perm || can(x.perm))).map((r) => ({ ic: r.ic, t: r.label, s: "Ir", go: "#/" + r.id })), ...ac];
+  return [...buscarTodo(q).map((x) => ({ ...x, s: x.k === "Clientes" ? "Cliente" + (x.s ? " · " + x.s : "") : x.k === "Secciones" ? "Ir" : x.k === "Sistemas" ? "Sistema · " + x.s : x.s })), ...ac.map((x) => ({ ...x, p: parecido(q, x.t) })).filter((x) => x.p)].sort((a, b) => b.p - a.p).slice(0, 20);
 }
 function palRender() {
   let el = $("#pal-root"); if (!el) { el = document.createElement("div"); el.id = "pal-root"; document.body.appendChild(el); }
   if (!PAL.open) { el.innerHTML = ""; return; }
+  if (!$("#pal-in")) { el.innerHTML = `<div class="pal" data-act="pal-close"><div class="pal-box" onclick="event.stopPropagation()"><input id="pal-in" type="text" inputmode="search" enterkeyhint="go" placeholder="Buscá un cliente, un sistema, un recibo…" aria-label="Buscar en todo" value="${esc(PAL.q)}" autocomplete="off" autocorrect="off" spellcheck="false"><ul></ul></div></div>`; $("#pal-in").focus();
+    el.querySelector("ul").addEventListener("click", (e) => { const li = e.target.closest("[data-id]"); if (li) palGo(+li.dataset.id); }); }
   const items = palItems(); PAL.i = Math.min(PAL.i, Math.max(0, items.length - 1));
-  const had = $("#pal-in");
-  el.innerHTML = `<div class="pal" data-act="pal-close"><div class="pal-box" onclick="event.stopPropagation()"><input id="pal-in" placeholder="Buscá una sección, un cliente o una acción…" value="${esc(PAL.q)}" autocomplete="off"><ul>${items.map((x, i) => `<li class="${i === PAL.i ? "on" : ""}" data-act="pal-go" data-id="${i}">${icon(x.ic)}${esc(x.t)}<span>${x.hint}</span></li>`).join("") || '<li class="subtle">Sin resultados</li>'}</ul></div></div>`;
-  const inp = $("#pal-in"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  const ul = el.querySelector("ul"); ul.innerHTML = items.map((x, i) => `<li class="${i === PAL.i ? "on" : ""}" data-id="${i}">${icon(x.ic)}<b>${esc(x.t)}</b><span>${esc(x.s)}</span></li>`).join("") || '<li class="subtle">Sin resultados. Probá con menos letras.</li>'; ul.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 }
-function palGo(i) {
-  const x = palItems()[i]; if (!x) return;
-  PAL.open = false; PAL.q = ""; palRender();
-  if (x.act) return A[x.act]();
-  location.hash = x.client ? "#/cliente?id=" + x.client : x.go;
-}
+function palGo(i) { const x = palItems()[i]; if (!x) return; PAL.open = false; PAL.q = ""; palRender(); irA(x); }
 document.addEventListener("keydown", (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k" && currentUser() && !isPortalUser()) { ev.preventDefault(); PAL.open = !PAL.open; PAL.i = 0; palRender(); return; }
   if (PAL.open) {
@@ -310,7 +301,7 @@ document.addEventListener("keydown", (ev) => {
 });
 document.addEventListener("input", (ev) => {
   if (ev.target.id === "pal-in") { PAL.q = ev.target.value; PAL.i = 0; palRender(); }
-  if (ev.target.id === "ib-q") { clearTimeout(INBOX._t); INBOX._t = setTimeout(() => { INBOX.q = ev.target.value; render(); const s = $("#ib-q"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250); }
+  if (ev.target.id === "ib-q") INBOX.q = ev.target.value;
 });
 document.addEventListener("submit", (ev) => {
   const f = ev.target;
@@ -330,10 +321,9 @@ Object.assign(A, {
   "gate-mode": (el) => { GATE.mode = el.dataset.id; render(); },
   install: () => doInstall(),
   theme: () => { const next = themeIsLight() ? "dark" : "light"; try { localStorage.setItem("svb_theme", next); } catch { } applyTheme(); render(); },
-  palette: () => { PAL.open = true; PAL.i = 0; palRender(); },
+  palette: () => { PAL.open = true; PAL.q = ""; PAL.i = 0; palRender(); },
   "pal-close": () => { PAL.open = false; palRender(); },
-  "pal-go": (el) => palGo(Number(el.dataset.id)),
-  "pub-new": async () => { if (!(await ask("Vas a empezar una consulta nueva. La anterior queda registrada.", { title: "Nueva consulta", ok: "Empezar" }))) return; pubForget(); render(); },
+    "pub-new": async () => { if (!(await ask("Vas a empezar una consulta nueva. La anterior queda registrada.", { title: "Nueva consulta", ok: "Empezar" }))) return; pubForget(); render(); },
   "ib-open": (el) => { INBOX.sel = el.dataset.id; if (routeParam("c")) history.replaceState(null, "", "#/atencion"); render(); if (window.Notification && Notification.permission === "default") Notification.requestPermission().catch(() => { }); },
   "ib-filter": (el) => { INBOX.filter = el.dataset.id; render(); },
   "ib-quick": (el) => { const t = $("#ib-msg"); if (t) { t.value = INBOX.quick[Number(el.dataset.id)]; t.focus(); } },

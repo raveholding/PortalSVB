@@ -532,6 +532,8 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 .op input:checked+span{border-color:#FF841A;box-shadow:inset 0 0 0 1px #FF841A;background:color-mix(in srgb,#FF841A 10%,var(--ink-850))}.op input:focus-visible+span{outline:2px solid #FF841A;outline-offset:2px}.op input:disabled+span{opacity:.45}
 .pl-res{margin:4px 0 0}.pl-res .tot{font-size:25px;font-weight:800;margin:2px 0}.pl-res .tot small{font-size:14px;font-weight:600;color:var(--fg-muted)}.pl-res p{margin:4px 0 0;font-size:13px;color:var(--fg-muted)}
 @media (max-width:560px){.ops{grid-template-columns:repeat(2,minmax(0,1fr))}.op.ancho{grid-column:1/-1}}
+.pal-box li{min-height:44px}.pal-box li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pal-box li span{white-space:nowrap;padding-left:8px}.pal-box li svg{flex:none}
+@media (max-width:860px){.pal{padding-top:14px}.pal-box ul{max-height:calc(100dvh - 110px)}.pal-box input{font-size:16px}}
 </style>
 </head>
 <body>
@@ -3194,6 +3196,38 @@ async function run(fn, okMsg) {
     return null;
   }
 }
+const plano = (t) => String(t != null ? t : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function parecido(q, nombre, ...otros) {
+  const b = plano(q);
+  if (!b) return String(q != null ? q : "").trim() ? 0 : 1;
+  const n = plano(nombre), j = b.replace(/ /g, "");
+  const palabra = (t, w) => (" " + t).includes(" " + w), pegado = (t) => {
+    const P = t.split(" ");
+    return P.some((_, i) => P.slice(i).join("").startsWith(j));
+  };
+  if (n === b) return 6;
+  if (n.startsWith(b) || j.length > 2 && n.replace(/ /g, "").startsWith(j)) return 5;
+  const T = b.split(" ");
+  if (T.every((w) => palabra(n, w))) return 4;
+  if (j.length > 2 && pegado(n)) return 4;
+  if (T.every((w) => w.length > 2 && n.includes(w))) return 3;
+  const O = otros.map(plano).filter(Boolean), todo = [n, ...O].join(" ");
+  if (T.every((w) => w.length > 2 ? todo.includes(w) : palabra(todo, w))) return 2;
+  return j.length > 2 && O.some((t) => pegado(t) || /^\d{4,}$/.test(j) && t.replace(/ /g, "").includes(j)) ? 1 : 0;
+}
+function filtrarLista(inp) {
+  const v = inp.value.trim(), corta = plano(v).length < 3;
+  let n = 0;
+  $$(inp.dataset.filtra).forEach((x) => {
+    var _a;
+    if (x.classList.contains("vbt-empty")) return;
+    const txt = (((_a = x.cells) == null ? void 0 : _a.length) ? [...x.cells] : [x]).map((c) => c.innerText || c.textContent);
+    x.hidden = v ? !parecido(v, txt[0], ...corta ? [] : txt.slice(1), x.dataset.busca) : x.dataset.fuera != null;
+    if (!x.hidden) n++;
+  });
+  const no = $("[data-sin-res]");
+  if (no) no.hidden = !v || n > 0;
+}
 const ROUTES = [
   { id: "dashboard", label: "Resumen", ic: "dashboard", perm: null, g: "" },
   { id: "clientes", label: "Clientes", ic: "hr", perm: "crm.read", g: "Clientes" },
@@ -3890,15 +3924,37 @@ function portalRecomienda(c) {
       <a class="btn ghost" href="https://wa.me/${String(((_b = S.settings.channels) == null ? void 0 : _b.whatsapp) || "5493874484132").replace(/\D/g, "")}?text=${aviso}" target="_blank" rel="noopener noreferrer">Ya recomendé a alguien</a>
     </div></div>`;
 }
+function buscarTodo(q) {
+  var _a;
+  const out = [], pon = (p, x) => {
+    if (p) out.push(__spreadProps(__spreadValues({}, x), { p }));
+  };
+  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [(_a = CLIENT_STATUS[c.status]) == null ? void 0 : _a[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
+  for (const r of ROUTES) if (!r.oculta && (!r.perm || can(r.perm))) pon(parecido(q, r.label), { o: 1, k: "Secciones", ic: r.ic, t: r.label, s: "", go: "#/" + r.id });
+  if (can("monitor.read")) for (const { R, nombre, peor } of sisPorCliente(S.resources.filter((r) => r.active))) pon(parecido(q, nombre, ...R.map(sisTipo), ...R.map((r) => r.endpoint)), { o: 2, k: "Sistemas", ic: "monitor", t: nombre, s: HEALTH[info(peor).status][1], go: "#/monitor?r=" + peor.id });
+  if (can("tickets.read")) for (const t of S.tickets) pon(parecido(q, t.subject, tkNo(t), clientName(t.clientId)), { o: 3, k: "Pedidos de soporte", ic: "tickets", t: `${tkNo(t)} ${t.subject}`, s: clientName(t.clientId), act: "tk-open", id: t.id });
+  if (can("inbox.manage")) for (const c of INBOX.list) pon(parecido(q, c.business || c.name, c.name, c.phone, c.email), { o: 4, k: "Contactos", ic: "chat", t: c.business || c.name, s: c.topic === "free" ? "Usa el FREE" : c.name, go: c.topic === "free" ? "#/clientes?f=free" : "#/atencion?c=" + c.id });
+  if (can("docs.read")) for (const c of S.contracts) pon(parecido(q, c.title, c.code, clientName(c.clientId)), { o: 5, k: "Contratos", ic: "docs", t: c.title, s: clientName(c.clientId), act: "ctr-open", id: c.id });
+  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-print", id: d.id });
+  return out.sort((a, b) => b.p - a.p || a.o - b.o || a.t.localeCompare(b.t));
+}
+function irA(x) {
+  closeModal();
+  UI.search = "";
+  if (x.act) {
+    render();
+    return A[x.act]({ dataset: { id: x.id || "" } });
+  }
+  if (location.hash === x.go) render();
+  else location.hash = x.go;
+}
 function viewSearch() {
-  const q = UI.search.toLowerCase();
-  const hit = (...v) => v.some((x) => String(x != null ? x : "").toLowerCase().includes(q));
-  const cl = can("crm.read") ? S.clients.filter((c) => hit(c.legalName, c.tradeName, c.taxId, c.email)) : [];
-  const ct = can("docs.read") ? S.contracts.filter((c) => hit(c.code, c.title, clientName(c.clientId))) : [];
-  const dc = can("pos.operate") ? S.documents.filter((d) => hit(docLabel(d), d.customerName)) : [];
-  const tk = can("tickets.read") ? S.tickets.filter((t) => hit(t.subject, tkNo(t), clientName(t.clientId))) : [];
-  const sec = (t, items) => items.length ? card(t, `<ul class="list">${items.join("")}</ul>`, { cls: "mb" }) : "";
-  return ph("Búsqueda", `Resultados para “${esc(UI.search)}”`, `${cl.length + ct.length + dc.length + tk.length} coincidencias`, btn("Limpiar", "search-clear")) + sec("Clientes", cl.map((c) => `<li class="row between"><span>${esc(c.tradeName || c.legalName)} <span class="xs subtle">${esc(c.taxId)}</span></span>${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</li>`)) + sec("Contratos", ct.map((c) => `<li class="row between"><span class="mono small">${c.code}</span><span class="grow small" style="margin-left:10px">${esc(clientName(c.clientId))}</span>${btn("Abrir", "ctr-open", { sm: true, data: { id: c.id } })}</li>`)) + sec("Comprobantes", dc.map((d) => `<li class="row between"><span class="mono small">${docLabel(d)}</span><span>${esc(d.customerName)} · ${fmt.money(d.total, true)}</span>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`)) + sec("Tickets", tk.map((t) => `<li class="row between"><span>${tkNo(t)} ${esc(t.subject)}</span>${btn("Abrir", "tk-open", { sm: true, data: { id: t.id } })}</li>`)) || `<div class="card empty">Sin resultados</div>`;
+  const L = buscarTodo(UI.search), G = [...new Set(L.map((x) => x.k))];
+  UI.hallados = L;
+  return ph("Búsqueda", `Resultados para “${esc(UI.search)}”`, L.length ? `${L.length} ${L.length === 1 ? "coincidencia" : "coincidencias"}. Enter abre la primera.` : "Probá con otra palabra o con menos letras.", btn("Limpiar", "search-clear")) + G.map((k) => {
+    const X = L.filter((x) => x.k === k);
+    return card(k, `<ul class="list">${X.slice(0, 8).map((x) => `<li class="row" style="cursor:pointer" role="button" tabindex="0" data-act="hallado" data-id="${L.indexOf(x)}"><b class="grow">${esc(x.t)}</b><span class="small muted">${esc(x.s)}</span></li>`).join("")}${X.length > 8 ? `<li class="small subtle">Hay ${X.length - 8} más: escribí algo más para afinar.</li>` : ""}</ul>`, { cls: "mb" });
+  }).join("") || (L.length ? "" : `<div class="card empty">Sin resultados</div>`);
 }
 function viewNotifications() {
   const ns = S.notifications.slice(0, 40);
@@ -4068,6 +4124,11 @@ const A = {
     UI.notifOpen = false;
     save();
     setTimeout(render, 0);
+  },
+  hallado: (el) => {
+    var _a;
+    const x = (_a = UI.hallados) == null ? void 0 : _a[+el.dataset.id];
+    if (x) irA(x);
   },
   "search-clear": () => {
     UI.search = "";
@@ -4595,12 +4656,18 @@ document.addEventListener("input", (ev) => {
   if (el.id === "gsearch") {
     clearTimeout(A._st);
     A._st = setTimeout(() => {
+      var _a;
+      if (!el.isConnected) return;
+      const antes = UI.search;
       UI.search = el.value.trim();
-      render();
-      const s = $("#gsearch");
-      s.focus();
-      s.setSelectionRange(s.value.length, s.value.length);
-    }, 300);
+      if (UI.search) {
+        $("#view").innerHTML = viewSearch();
+        afterRender();
+      } else if (antes) {
+        render();
+        (_a = $("#gsearch")) == null ? void 0 : _a.focus();
+      }
+    }, 150);
   }
 });
 function setPath(obj, path, v) {
@@ -4635,6 +4702,17 @@ document.addEventListener("keydown", (ev) => {
   if ((ev.key === "Enter" || ev.key === " ") && ((_b = (_a = ev.target).matches) == null ? void 0 : _b.call(_a, 'a[role="button"][data-act]'))) {
     ev.preventDefault();
     ev.target.click();
+  }
+  if (ev.key === "Enter" && ev.target.id === "gsearch" && !ev.isComposing) {
+    ev.preventDefault();
+    clearTimeout(A._st);
+    const x = ev.target.value.trim() && buscarTodo(ev.target.value)[0];
+    if (x) irA(x);
+  }
+  if (ev.key === "Escape" && ev.target.id === "gsearch" && ev.target.value) {
+    clearTimeout(A._st);
+    UI.search = "";
+    render();
   }
   if (ev.key === "Escape") (_c = $("#side")) == null ? void 0 : _c.classList.remove("open");
 });
@@ -4759,7 +4837,7 @@ function viewDashboard() {
     ${kpi("Tickets abiertos", k.openTickets, k.openTickets ? "" : "Nada pendiente")}</div>
   <div class="grid g3">
     ${card("Para resolver", `<ul class="list">${p.slice(0, 12).map((x) => `<li><a class="pend" href="${x.go}">${sdot(x.n === 2 ? "crit" : "warn")}<span class="grow"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></a></li>`).join("") || '<li class="empty">No hay nada pendiente</li>'}</ul>`, { cls: "span2" })}
-    ${card("Clientes", `<ul class="list">${act.map((c) => ({ c, h: salud(c.id) })).sort((a, b) => b.h.nivel - a.h.nivel).slice(0, 10).map(({ c, h }) => `<li><a class="pend" href="${can("crm.read") ? "#/cliente?id=" + c.id : "#/monitor"}">${sdot(h.tono)}<span class="grow"><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || "Sin problemas")}</small></span></a></li>`).join("") || '<li class="empty">Todavía no hay clientes activos</li>'}</ul>`, { action: can("crm.read") ? '<a class="small" href="#/clientes">Ver todos</a>' : "" })}
+    ${card("Clientes", `<ul class="list">${act.map((c) => ({ c, h: salud(c.id) })).sort((a, b) => b.h.nivel - a.h.nivel).slice(0, 10).map(({ c, h }) => `<li><a class="pend" href="${can("crm.read") ? "#/cliente?id=" + c.id : "#/monitor"}">${sdot(h.tono)}<span class="grow"><b>${esc(nombreDe(c))}</b><small>${c.status === "active" ? "" : CLIENT_STATUS[c.status][1] + " · "}${esc(h.motivos[0] || "Sin problemas")}</small></span></a></li>`).join("") || '<li class="empty">Todavía no hay clientes activos</li>'}</ul>`, { action: can("crm.read") ? '<a class="small" href="#/clientes">Ver todos</a>' : "" })}
   </div>`;
 }
 const puedeBlanco = () => can("settings.manage") && (!Cloud.on || Cloud.manager);
@@ -4796,17 +4874,17 @@ function viewClientes() {
   if (verFree && !INBOX.unsub) inboxListen();
   const F = { activos: ["Activos", (c) => c.status === "active"], atencion: ["Para atender", (c, h) => c.status === "active" && h.nivel > 0], pers: ["Personalizados", (c) => c.tipoSistema === "personalizado"], leads: ["Prospectos", (c) => c.status === "lead"], todos: ["Todos", () => true] };
   const filas = S.clients.map((c) => ({ c, h: salud(c.id) }));
-  const L = f === "free" ? [] : filas.filter((x) => F[f][1](x.c, x.h)).sort((a, b) => b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
+  const L = f === "free" ? [] : filas.map((x) => __spreadProps(__spreadValues({}, x), { fuera: !F[f][1](x.c, x.h) })).sort((a, b) => a.fuera - b.fuera || b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
   return ph("Clientes", "Clientes Vincular Business", "El estado de cada cliente: su sistema, su plan y lo que necesita.", can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "") + `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>${k === "activos" && verFree ? `<button data-act="cli-filtro" data-id="free" class="${f === "free" ? "on" : ""}">Usan el FREE ${usanFree().length}</button>` : ""}`).join("")}</div></div>` + (f === "free" ? viewFree() : `
-  <div class="card"><div class="vbt-bar"><input class="in" data-filtra="#cli-tabla tbody tr" placeholder="Buscar por nombre o rubro" aria-label="Buscar clientes"></div><div class="tw"><table id="cli-tabla"><thead><tr><th>Cliente</th><th>Sistema</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
-  ${L.map(({ c, h }) => {
-    var _a2;
+  <div class="card"><div class="vbt-bar"><input class="in" data-filtra="#cli-tabla tbody tr" type="search" autocomplete="off" placeholder="Buscar en todos los clientes" aria-label="Buscar clientes"></div><div class="tw"><table id="cli-tabla"><thead><tr><th>Cliente</th><th>Sistema</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
+  ${L.map(({ c, h, fuera }) => {
+    var _a2, _b;
     const s = activeSub(c.id), e = subEstado(s), rs = S.resources.filter((r) => r.active && r.clientId === c.id);
     const v = rs.map((r) => info(r).version).find(Boolean);
     const malos = rs.filter((r) => info(r).status === "down").length;
-    return `<tr><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${esc(h.motivos[0] || c.industry || "Sin problemas")}</small>${c.tipoSistema === "personalizado" ? `<small>Personalizado${BASES[c.base] ? " · " + BASES[c.base] : ""}</small>` : ""}</span></a></td>
+    return `<tr ${fuera ? "data-fuera hidden" : ""} data-busca="${esc([c.legalName, c.industry, c.city, c.phone, c.email, c.taxId, (_a2 = CLIENT_STATUS[c.status]) == null ? void 0 : _a2[1]].filter(Boolean).join(" · "))}"><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${c.status === "active" ? "" : CLIENT_STATUS[c.status][1] + " · "}${esc(h.motivos[0] || c.industry || "Sin problemas")}</small>${c.tipoSistema === "personalizado" ? `<small>Personalizado${BASES[c.base] ? " · " + BASES[c.base] : ""}</small>` : ""}</span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
-      <td data-l="Plan">${s ? `<span class="t">${esc((_a2 = planOf(s)) == null ? void 0 : _a2.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
+      <td data-l="Plan">${s ? `<span class="t">${esc((_b = planOf(s)) == null ? void 0 : _b.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td>
       <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
   }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`);
@@ -4875,7 +4953,7 @@ function viewCobros() {
 function viewMonitor() {
   var _a, _b, _c, _d, _e;
   const g = (_a = UI.sisGrupo) != null ? _a : "todos", all = S.resources.filter((r) => r.active), manage = can("monitor.manage"), falt = manage ? sistemasFaltantes() : [], k = kpis();
-  const L = sisPorCliente(all.filter((r) => g === "todos" || grupoDe(r) === g)), cuenta = (id) => sisPorCliente(all.filter((r) => id === "todos" || grupoDe(r) === id)).length;
+  const L = sisPorCliente(all).map((x) => __spreadProps(__spreadValues({}, x), { fuera: g !== "todos" && grupoDe(x.R[0]) !== g })).sort((a, b) => a.fuera - b.fuera), cuenta = (id) => sisPorCliente(all.filter((r) => id === "todos" || grupoDe(r) === id)).length;
   const sel = db.get("resources", routeParam("r") || UI.monitorRes), si = sel && info(sel), alerts = [...S.alerts].sort((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 20), samples = sel ? (_b = S.samples[sel.id]) != null ? _b : [] : [];
   if (sel) {
     UI.monitorRes = sel.id;
@@ -4883,10 +4961,10 @@ function viewMonitor() {
   }
   return ph("Sistemas", "Sistemas de clientes y propios", "Si funcionan, qué versión tienen y cuándo se actualizaron.", sello() + (manage ? btn("Revisar ahora", "sis-revisar") + btn("Agregar sistema", "res-new", { tone: "primary", ic: "plus" }) : "")) + (falt.length ? `<div class="notice row between wrap"><span>Hay ${falt.length} sistemas publicados que todavía no están en el portal (${falt.filter((x) => x.grupo === "demo").length} son demos).</span>${btn("Elegir cuáles agregar", "sis-importar", { sm: true })}</div>` : "") + `<div class="grid g4 mb">${kpi("Funcionan", (_c = k.resCount.operational) != null ? _c : 0)}${kpi("Lentos", (_d = k.resCount.degraded) != null ? _d : 0, "", k.resCount.degraded ? "warn" : "")}${kpi("No funcionan", (_e = k.resCount.down) != null ? _e : 0, "", k.resCount.down ? "crit" : "")}${kpi("Última versión VB", ultimaVB() ? "V" + ultimaVB() : "—", ((n) => n ? `${n} ${n === 1 ? "sistema tiene" : "sistemas tienen"} una anterior` : "")(all.filter((r) => atrasada(info(r).version)).length))}</div>
   <div class="row wrap mb between"><div class="tabs">${[["todos", "Todos"], ...Object.entries(GRUPOS)].map(([id, l]) => `<button data-act="sis-grupo" data-id="${id}" class="${id === g ? "on" : ""}">${l} ${cuenta(id)}</button>`).join("")}</div>
-    <input class="in" style="max-width:260px" data-filtra="#sis-tabla tbody tr" placeholder="Buscar sistemas" aria-label="Buscar sistemas"></div>
-  <div class="grid g3"><div class="card span2"><div class="tw"><table id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map(({ R, peor, nombre }) => {
+    <input class="in" style="max-width:260px" data-filtra="#sis-tabla tbody tr" type="search" autocomplete="off" placeholder="Buscar en todos los sistemas" aria-label="Buscar sistemas"></div>
+  <div class="grid g3"><div class="card span2"><div class="tw"><table id="sis-tabla"><thead><tr><th>Sistema</th><th>Estado</th><th>Versión</th><th>30 días</th><th></th></tr></thead><tbody>${L.map(({ R, peor, nombre, fuera }) => {
     const i = info(peor), v = R.map(info).find((x) => x.version) || R.map(info).find((x) => x.actualizado) || {}, varios = R.length > 1, up = R.map((r) => info(r).up).filter((x) => x != null), web = R.find(isHttpRes);
-    return `<tr class="${R.some((r) => r.id === (sel == null ? void 0 : sel.id)) ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${peor.id}">${esc(nombre)}</a><div class="s" style="white-space:normal;max-width:170px">${esc(R.map(sisTipo).join(" · "))}</div></td>
+    return `<tr ${fuera ? "data-fuera hidden" : ""} data-busca="${esc(R.map((r) => r.endpoint).join(" "))}" class="${R.some((r) => r.id === (sel == null ? void 0 : sel.id)) ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${peor.id}">${esc(nombre)}</a><div class="s" style="white-space:normal;max-width:170px">${esc(R.map(sisTipo).join(" · "))}</div></td>
     <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${varios && i.status !== "operational" ? esc(sisTipo(peor)) + " · " : i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${v.version ? `<span class="t">V${esc(v.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${v.actualizado ? fmt.rel(v.actualizado) : ""}</div></td>
     <td data-l="30 días" class="num">${pct(up.length ? Math.min(...up) : null)}</td><td class="right nowrap">${web ? `<a class="btn sm ghost" href="${esc(web.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(nombre)}">${icon("eye")}</a>` : ""}${varios ? btn("Ver", "sis-ver", { sm: true, data: { id: R[0].clientId } }) : manage ? btn("Editar", "res-edit", { sm: true, data: { id: peor.id } }) : ""}</td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
@@ -5272,12 +5350,7 @@ Object.assign(A, {
 });
 document.addEventListener("input", (ev) => {
   var _a;
-  const q = (_a = ev.target.dataset) == null ? void 0 : _a.filtra;
-  if (!q) return;
-  const v = ev.target.value.toLowerCase();
-  $$(q).forEach((tr) => {
-    tr.hidden = !tr.textContent.toLowerCase().includes(v);
-  });
+  if ((_a = ev.target.dataset) == null ? void 0 : _a.filtra) filtrarLista(ev.target);
 });
 </script>
 <script>
@@ -5744,8 +5817,7 @@ function viewInbox() {
   const ch = S.settings.channels || {};
   const want = routeParam("c");
   if (want) INBOX.sel = want;
-  const q = INBOX.q.toLowerCase();
-  const publico = INBOX.list.filter((c) => c.topic !== "free"), list = publico.filter((c) => (INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter)) && (!q || [c.name, c.phone, c.email, c.business].join(" ").toLowerCase().includes(q)));
+  const publico = INBOX.list.filter((c) => c.topic !== "free"), list = publico.filter((c) => INBOX.filter === "all" || (INBOX.filter === "open" ? c.status !== "resolved" : c.status === INBOX.filter));
   const sel = INBOX.list.find((c) => c.id === INBOX.sel) || null;
   if (sel && sel.unreadStaff) {
     const { fs } = Cloud.fb;
@@ -5753,6 +5825,10 @@ function viewInbox() {
     });
   }
   const link = location.origin + location.pathname + "#/contacto";
+  if (INBOX.q) afterHooks.push(() => {
+    const x = $("#ib-q");
+    x && filtrarLista(x);
+  });
   afterHooks.push(() => {
     const t = $("#ib-thread");
     if (t) t.scrollTop = t.scrollHeight;
@@ -5767,10 +5843,10 @@ function viewInbox() {
   ) + `<div class="grid g4 mb">${kpi("Sin leer", k.unread, "", k.unread ? "warn" : "ok")}${kpi("Nuevas", k.new)}${kpi("En curso", k.open)}${kpi("Últimas 24 h", k.today)}</div>
   <div class="inbox">
     <div class="card"><div style="padding:12px;border-bottom:1px solid var(--line)"><div class="tabs mb" style="margin-bottom:10px">${[["open", "Abiertas"], ["new", "Nuevas"], ["resolved", "Resueltas"], ["all", "Todas"]].map(([kk, l]) => `<button data-act="ib-filter" data-id="${kk}" class="${INBOX.filter === kk ? "on" : ""}">${l}</button>`).join("")}</div>
-      <input class="in" id="ib-q" placeholder="Buscar por nombre, teléfono, email…" value="${esc(INBOX.q)}" autocomplete="off"></div>
-      <div class="inbox-list">${!INBOX.loaded ? `<div class="empty" style="padding:30px;text-align:center"><div class="spin"></div></div>` : list.length ? list.map((c) => {
+      <input class="in" id="ib-q" data-filtra=".inbox-list .conv" placeholder="Buscar por nombre, teléfono, email…" value="${esc(INBOX.q)}" autocomplete="off"></div>
+      <div class="inbox-list"><div class="empty" data-sin-res hidden style="padding:30px;text-align:center">No hay consultas con esa búsqueda.</div>${!INBOX.loaded ? `<div class="empty" style="padding:30px;text-align:center"><div class="spin"></div></div>` : list.length ? list.map((c) => {
     var _a, _b;
-    return `<a class="conv ${c.id === INBOX.sel ? "on" : ""} ${c.unreadStaff && c.status !== "resolved" ? "unread" : ""}" data-act="ib-open" data-id="${c.id}">
+    return `<a class="conv ${c.id === INBOX.sel ? "on" : ""} ${c.unreadStaff && c.status !== "resolved" ? "unread" : ""}" data-act="ib-open" data-id="${c.id}" data-busca="${esc([c.phone, c.email, c.business].filter(Boolean).join(" · "))}">
         <div class="n"><span>${esc(c.name)}${c.business ? ` <span class="xs subtle">· ${esc(c.business)}</span>` : ""}</span></div>
         <div class="p">${c.lastFrom === "staff" ? "Vos: " : ""}${esc(((_b = (_a = c.messages) == null ? void 0 : _a[c.messages.length - 1]) == null ? void 0 : _b.body) || "")}</div>
         <div class="row between" style="margin-top:6px">${mapPill(IB_ST, c.status)}<span class="xs subtle">${fmt.rel(new Date(c.updatedAt).toISOString())}</span></div></a>`;
@@ -5810,16 +5886,14 @@ async function inboxStatus(id, status) {
 }
 const PAL = { open: false, q: "", i: 0 };
 function palItems() {
-  const q = PAL.q.toLowerCase().trim(), out = [];
-  for (const r of ROUTES.filter((x) => !x.oculta).filter((x) => !x.perm || can(x.perm))) out.push({ ic: r.ic, t: r.label, hint: "Ir", go: "#/" + r.id });
-  if (can("crm.read")) for (const c of S.clients) out.push({ ic: "crm", t: c.tradeName || c.legalName, hint: "Cliente", go: "#/crm", client: c.id });
-  out.push({ ic: "chat", t: "Página pública de atención", hint: "Abrir", go: "#/contacto" });
-  out.push({ ic: themeIsLight() ? "moon" : "sun", t: "Cambiar tema claro/oscuro", hint: "Acción", act: "theme" });
-  if (!isStandalone()) out.push({ ic: "install", t: "Instalar la app", hint: "Acción", act: "install" });
-  out.push({ ic: "logout", t: "Cerrar sesión", hint: "Acción", act: "logout" });
-  return (q ? out.filter((x) => x.t.toLowerCase().includes(q)) : out).slice(0, 12);
+  const q = PAL.q.trim(), ac = [{ ic: "chat", t: "Página pública de atención", s: "Abrir", go: "#/contacto" }, { ic: themeIsLight() ? "moon" : "sun", t: "Cambiar tema claro/oscuro", s: "Acción", act: "theme" }];
+  if (!isStandalone()) ac.push({ ic: "install", t: "Instalar la app", s: "Acción", act: "install" });
+  ac.push({ ic: "logout", t: "Cerrar sesión", s: "Acción", act: "logout" });
+  if (!q) return [...ROUTES.filter((x) => !x.oculta && (!x.perm || can(x.perm))).map((r) => ({ ic: r.ic, t: r.label, s: "Ir", go: "#/" + r.id })), ...ac];
+  return [...buscarTodo(q).map((x) => __spreadProps(__spreadValues({}, x), { s: x.k === "Clientes" ? "Cliente" + (x.s ? " · " + x.s : "") : x.k === "Secciones" ? "Ir" : x.k === "Sistemas" ? "Sistema · " + x.s : x.s })), ...ac.map((x) => __spreadProps(__spreadValues({}, x), { p: parecido(q, x.t) })).filter((x) => x.p)].sort((a, b) => b.p - a.p).slice(0, 20);
 }
 function palRender() {
+  var _a;
   let el = $("#pal-root");
   if (!el) {
     el = document.createElement("div");
@@ -5830,13 +5904,19 @@ function palRender() {
     el.innerHTML = "";
     return;
   }
+  if (!$("#pal-in")) {
+    el.innerHTML = `<div class="pal" data-act="pal-close"><div class="pal-box" onclick="event.stopPropagation()"><input id="pal-in" type="text" inputmode="search" enterkeyhint="go" placeholder="Buscá un cliente, un sistema, un recibo…" aria-label="Buscar en todo" value="${esc(PAL.q)}" autocomplete="off" autocorrect="off" spellcheck="false"><ul></ul></div></div>`;
+    $("#pal-in").focus();
+    el.querySelector("ul").addEventListener("click", (e) => {
+      const li = e.target.closest("[data-id]");
+      if (li) palGo(+li.dataset.id);
+    });
+  }
   const items = palItems();
   PAL.i = Math.min(PAL.i, Math.max(0, items.length - 1));
-  const had = $("#pal-in");
-  el.innerHTML = `<div class="pal" data-act="pal-close"><div class="pal-box" onclick="event.stopPropagation()"><input id="pal-in" placeholder="Buscá una sección, un cliente o una acción…" value="${esc(PAL.q)}" autocomplete="off"><ul>${items.map((x, i) => `<li class="${i === PAL.i ? "on" : ""}" data-act="pal-go" data-id="${i}">${icon(x.ic)}${esc(x.t)}<span>${x.hint}</span></li>`).join("") || '<li class="subtle">Sin resultados</li>'}</ul></div></div>`;
-  const inp = $("#pal-in");
-  inp.focus();
-  inp.setSelectionRange(inp.value.length, inp.value.length);
+  const ul = el.querySelector("ul");
+  ul.innerHTML = items.map((x, i) => `<li class="${i === PAL.i ? "on" : ""}" data-id="${i}">${icon(x.ic)}<b>${esc(x.t)}</b><span>${esc(x.s)}</span></li>`).join("") || '<li class="subtle">Sin resultados. Probá con menos letras.</li>';
+  (_a = ul.querySelector(".on")) == null ? void 0 : _a.scrollIntoView({ block: "nearest" });
 }
 function palGo(i) {
   const x = palItems()[i];
@@ -5844,8 +5924,7 @@ function palGo(i) {
   PAL.open = false;
   PAL.q = "";
   palRender();
-  if (x.act) return A[x.act]();
-  location.hash = x.client ? "#/cliente?id=" + x.client : x.go;
+  irA(x);
 }
 document.addEventListener("keydown", (ev) => {
   var _a, _b;
@@ -5888,18 +5967,7 @@ document.addEventListener("input", (ev) => {
     PAL.i = 0;
     palRender();
   }
-  if (ev.target.id === "ib-q") {
-    clearTimeout(INBOX._t);
-    INBOX._t = setTimeout(() => {
-      INBOX.q = ev.target.value;
-      render();
-      const s = $("#ib-q");
-      if (s) {
-        s.focus();
-        s.setSelectionRange(s.value.length, s.value.length);
-      }
-    }, 250);
-  }
+  if (ev.target.id === "ib-q") INBOX.q = ev.target.value;
 });
 document.addEventListener("submit", (ev) => {
   const f = ev.target;
@@ -5962,6 +6030,7 @@ Object.assign(A, {
   },
   palette: () => {
     PAL.open = true;
+    PAL.q = "";
     PAL.i = 0;
     palRender();
   },
@@ -5969,7 +6038,6 @@ Object.assign(A, {
     PAL.open = false;
     palRender();
   },
-  "pal-go": (el) => palGo(Number(el.dataset.id)),
   "pub-new": async () => {
     if (!await ask("Vas a empezar una consulta nueva. La anterior queda registrada.", { title: "Nueva consulta", ok: "Empezar" })) return;
     pubForget();
@@ -7467,7 +7535,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }
   const saveLS = (k) => LSs(k, { ps: ST[k].ps, cols: ST[k].cols });
   function apply(tb, idx) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     if (!ok(tb)) return;
     const key = `${((_a = tb.closest("[data-route]")) == null ? void 0 : _a.dataset.route) || "x"}${isPortalUser() || UI.preview ? "." + (UI.ptab || "") : ""}|${idx}|${heads(tb).map(tit).join(",").slice(0, 90)}`;
     tb.dataset.vbk = key;
@@ -7529,6 +7597,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       const V = /* @__PURE__ */ new Map();
       let n2 = 0, d = 0;
       for (const r of R) {
+        if (r.dataset.fuera != null) continue;
         const v = cv(r.cells[c.i]);
         if (!v || /^[—–-]$/.test(v)) continue;
         n2++;
@@ -7555,13 +7624,13 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     if (!n) {
       const e = document.createElement("tr");
       e.className = "vbt-empty";
-      e.innerHTML = `<td colspan="${C.length}" class="empty">No hay filas con ${hayF ? `esos filtros. <button type="button" class="vbt-b" data-vbt="clr">Quitar filtros</button>` : "esa búsqueda."}</td>`;
+      e.innerHTML = `<td colspan="${C.length}" class="empty">No hay filas con ${hayF ? `esos filtros. <button type="button" class="vbt-b" data-vbt="clr">Quitar filtros</button>` : ((_f = document.querySelector("#view [data-filtra]")) == null ? void 0 : _f.value.trim()) ? "esa búsqueda." : "ese estado."}</td>`;
       tb.tBodies[0].append(e);
     }
     const b = (k, l, act, num) => `<button type="button" class="vbt-b ${act ? "on" : ""}" data-vbt="${k}" aria-haspopup="true" aria-label="${l}" title="${l}">${ico[k]}<span>${l}</span>${num ? `<em>${num}</em>` : ""}</button>`;
     tools.innerHTML = (cats.length ? b("f", "Filtrar", nf, nf) : "") + b("c", "Columnas", hid.length, hid.length) + (dts.length ? b("d", "Fecha", st.d && (st.d.a || st.d.b)) : "") + b("e", "Exportar");
     tb._v = { key, cats, dts, C, hid, vis };
-    pg.hidden = R.length <= 10 && !hayF;
+    pg.hidden = vis0.length <= 10 && !hayF;
     if (pg.hidden) {
       pg.innerHTML = "";
       return;

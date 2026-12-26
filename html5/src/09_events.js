@@ -36,6 +36,7 @@ const A = {
   notif: () => { UI.notifOpen = !UI.notifOpen; render(); },
   "notif-read": () => { S.notifications.forEach((n) => n.read = true); save(); render(); },
   "notif-go": () => { S.notifications.forEach((n) => n.read = true); UI.notifOpen = false; save(); setTimeout(render, 0); },
+  hallado: (el) => { const x = UI.hallados?.[+el.dataset.id]; if (x) irA(x); },
   "search-clear": () => { UI.search = ""; render(); },
   "modal-close": closeModal,
   "modal-bg": (el, ev) => { if (ev.target === el) closeModal(); },
@@ -186,7 +187,7 @@ document.addEventListener("input", (ev) => {
     const box = $("#sale-totals"); if (box) box.innerHTML = saleTotalsHtml();
     const c = saleCalc(); const b = $("#sale-btn"); if (b) b.disabled = c.diff !== 0 || c.total <= 0;
   }
-  if (el.id === "gsearch") { clearTimeout(A._st); A._st = setTimeout(() => { UI.search = el.value.trim(); render(); const s = $("#gsearch"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 300); }
+  if (el.id === "gsearch") { clearTimeout(A._st); A._st = setTimeout(() => { if (!el.isConnected) return; const antes = UI.search; UI.search = el.value.trim(); if (UI.search) { $("#view").innerHTML = viewSearch(); afterRender(); } else if (antes) { render(); $("#gsearch")?.focus(); } }, 150); }
 });
 function setPath(obj, path, v) { const k = path.split("."); let o = obj; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; const last = k[k.length - 1]; o[last] = ["qty", "price", "amount", "tax"].includes(last) ? (v === "" ? "" : Number(v)) : v; }
 document.addEventListener("submit", (ev) => {
@@ -201,6 +202,8 @@ document.addEventListener("submit", (ev) => {
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "F1" && !ev.ctrlKey && !ev.altKey && currentUser() && !isPortalUser() && !UI.preview && can("billing.manage") && !$("#modal-root").innerHTML && !$("#dialog-root").innerHTML) { ev.preventDefault(); A.cobrar(); }
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.('a[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); }
+  if (ev.key === "Enter" && ev.target.id === "gsearch" && !ev.isComposing) { ev.preventDefault(); clearTimeout(A._st); const x = ev.target.value.trim() && buscarTodo(ev.target.value)[0]; if (x) irA(x); }
+  if (ev.key === "Escape" && ev.target.id === "gsearch" && ev.target.value) { clearTimeout(A._st); UI.search = ""; render(); }
   if (ev.key === "Escape") $("#side")?.classList.remove("open");
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("#dialog-root").innerHTML && $("#modal-root").innerHTML) closeModal(); });

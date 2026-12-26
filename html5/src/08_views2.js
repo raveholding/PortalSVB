@@ -316,20 +316,23 @@ function portalRecomienda(c) {
 }
 
 /* ───────── BÚSQUEDA Y NOTIFICACIONES ───────── */
+/* Todo lo que se puede encontrar, lo más parecido primero. Lo usan el buscador de arriba y el del celular. */
+function buscarTodo(q) {
+  const out = [], pon = (p, x) => { if (p) out.push({ ...x, p }); };
+  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [CLIENT_STATUS[c.status]?.[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
+  for (const r of ROUTES) if (!r.oculta && (!r.perm || can(r.perm))) pon(parecido(q, r.label), { o: 1, k: "Secciones", ic: r.ic, t: r.label, s: "", go: "#/" + r.id });
+  if (can("monitor.read")) for (const { R, nombre, peor } of sisPorCliente(S.resources.filter((r) => r.active))) pon(parecido(q, nombre, ...R.map(sisTipo), ...R.map((r) => r.endpoint)), { o: 2, k: "Sistemas", ic: "monitor", t: nombre, s: HEALTH[info(peor).status][1], go: "#/monitor?r=" + peor.id });
+  if (can("tickets.read")) for (const t of S.tickets) pon(parecido(q, t.subject, tkNo(t), clientName(t.clientId)), { o: 3, k: "Pedidos de soporte", ic: "tickets", t: `${tkNo(t)} ${t.subject}`, s: clientName(t.clientId), act: "tk-open", id: t.id });
+  if (can("inbox.manage")) for (const c of INBOX.list) pon(parecido(q, c.business || c.name, c.name, c.phone, c.email), { o: 4, k: "Contactos", ic: "chat", t: c.business || c.name, s: c.topic === "free" ? "Usa el FREE" : c.name, go: c.topic === "free" ? "#/clientes?f=free" : "#/atencion?c=" + c.id });
+  if (can("docs.read")) for (const c of S.contracts) pon(parecido(q, c.title, c.code, clientName(c.clientId)), { o: 5, k: "Contratos", ic: "docs", t: c.title, s: clientName(c.clientId), act: "ctr-open", id: c.id });
+  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-print", id: d.id });
+  return out.sort((a, b) => b.p - a.p || a.o - b.o || a.t.localeCompare(b.t));
+}
+function irA(x) { closeModal(); UI.search = ""; if (x.act) { render(); return A[x.act]({ dataset: { id: x.id || "" } }); } if (location.hash === x.go) render(); else location.hash = x.go; }
 function viewSearch() {
-  const q = UI.search.toLowerCase();
-  const hit = (...v) => v.some((x) => String(x ?? "").toLowerCase().includes(q));
-  const cl = can("crm.read") ? S.clients.filter((c) => hit(c.legalName, c.tradeName, c.taxId, c.email)) : [];
-  const ct = can("docs.read") ? S.contracts.filter((c) => hit(c.code, c.title, clientName(c.clientId))) : [];
-  const dc = can("pos.operate") ? S.documents.filter((d) => hit(docLabel(d), d.customerName)) : [];
-  const tk = can("tickets.read") ? S.tickets.filter((t) => hit(t.subject, tkNo(t), clientName(t.clientId))) : [];
-  const sec = (t, items) => items.length ? card(t, `<ul class="list">${items.join("")}</ul>`, { cls: "mb" }) : "";
-  return ph("Búsqueda", `Resultados para “${esc(UI.search)}”`, `${cl.length + ct.length + dc.length + tk.length} coincidencias`, btn("Limpiar", "search-clear")) +
-    sec("Clientes", cl.map((c) => `<li class="row between"><span>${esc(c.tradeName || c.legalName)} <span class="xs subtle">${esc(c.taxId)}</span></span>${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</li>`)) +
-    sec("Contratos", ct.map((c) => `<li class="row between"><span class="mono small">${c.code}</span><span class="grow small" style="margin-left:10px">${esc(clientName(c.clientId))}</span>${btn("Abrir", "ctr-open", { sm: true, data: { id: c.id } })}</li>`)) +
-    sec("Comprobantes", dc.map((d) => `<li class="row between"><span class="mono small">${docLabel(d)}</span><span>${esc(d.customerName)} · ${fmt.money(d.total, true)}</span>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`)) +
-    sec("Tickets", tk.map((t) => `<li class="row between"><span>${tkNo(t)} ${esc(t.subject)}</span>${btn("Abrir", "tk-open", { sm: true, data: { id: t.id } })}</li>`)) ||
-    `<div class="card empty">Sin resultados</div>`;
+  const L = buscarTodo(UI.search), G = [...new Set(L.map((x) => x.k))]; UI.hallados = L;
+  return ph("Búsqueda", `Resultados para “${esc(UI.search)}”`, L.length ? `${L.length} ${L.length === 1 ? "coincidencia" : "coincidencias"}. Enter abre la primera.` : "Probá con otra palabra o con menos letras.", btn("Limpiar", "search-clear")) +
+    G.map((k) => { const X = L.filter((x) => x.k === k); return card(k, `<ul class="list">${X.slice(0, 8).map((x) => `<li class="row" style="cursor:pointer" role="button" tabindex="0" data-act="hallado" data-id="${L.indexOf(x)}"><b class="grow">${esc(x.t)}</b><span class="small muted">${esc(x.s)}</span></li>`).join("")}${X.length > 8 ? `<li class="small subtle">Hay ${X.length - 8} más: escribí algo más para afinar.</li>` : ""}</ul>`, { cls: "mb" }); }).join("") || (L.length ? "" : `<div class="card empty">Sin resultados</div>`);
 }
 function viewNotifications() {
   const ns = S.notifications.slice(0, 40);
