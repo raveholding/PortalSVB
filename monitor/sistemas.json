@@ -1,6 +1,5 @@
 [
   {"nombre": "Web Vincular Business", "url": "https://vincularbusiness.com.ar/", "grupo": "propio"},
-  {"nombre": "Punto de venta (pos-vb)", "url": "https://pos-vb.vercel.app/", "grupo": "propio"},
   {"nombre": "Yendo", "url": "https://yendo-vincular.vercel.app/", "grupo": "propio"},
   {"nombre": "Portal SVB", "url": "https://raveholding.github.io/PortalSVB/", "grupo": "propio"},
   {"nombre": "Medicinal Terps", "url": "https://raveholding.github.io/Medicinal-Terps/", "grupo": "cliente", "cliente": "c-medicinalterps", "ver": "Sitio y panel"},
@@ -10,7 +9,6 @@
   {"nombre": "Clínica de la PC", "url": "https://raveholding.github.io/Clinicadelapc/", "grupo": "cliente", "cliente": "c-clinicapc", "ver": "Sistema del taller"},
   {"nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "cliente", "cliente": "c-bacano", "ver": "Sistema de la barbería"},
   {"nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Sistema en demo"},
-  {"nombre": "Di Parma · Web de pedidos", "url": "https://diparma.vercel.app/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Web de pedidos"},
   {"nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "cliente", "cliente": "c-repuestost", "ver": "Tienda y sistema"},
   {"nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema"},
   {"nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo"},

@@ -111,7 +111,7 @@ with sync_playwright() as p:
         pg.click("[data-act=as-oir]"); ver("Escuchando" in pg.inner_text("#as-dock"), modo + ": micrófono"); pg.wait_for_timeout(400); ver("8 clientes" in pg.inner_text("#as-log") and pg.evaluate("__v.length") == 1, modo + ": contesta hablando"); foto(pg, modo + "-asistente-voz"); pg.evaluate("AS.open = false; asPintar()")
         # importar y reasignar sistemas
         pg.evaluate("location.hash='#/monitor'"); pg.wait_for_timeout(250); pg.evaluate("S.resources = S.resources.filter((r) => r.clientId); render()"); antes = pg.evaluate("S.resources.length"); pg.click("[data-act=sis-importar]"); pg.wait_for_timeout(150); pg.click(".modal-f .primary"); pg.wait_for_timeout(500)
-        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 15, modo + ": agrega los sistemas que faltan")
+        ver(pg.evaluate("S.resources.length") == len(sis) and antes == 14, modo + ": agrega los sistemas que faltan")
         ver(pg.evaluate("S.alerts.filter((a) => a.status === 'open').length") == 1, modo + ": una sola alerta por la caída")
         ver(pg.evaluate("ultimaVB() === '27.97' && atrasada('27.64') && !atrasada('29.8') && !atrasada('3.8.2')"), modo + ": última versión VB")
         pg.fill("[data-filtra]", "taller"); ver(pg.locator("#sis-tabla tbody tr:visible").count() == 3, modo + ": filtro de sistemas")
@@ -193,6 +193,11 @@ with sync_playwright() as p:
             g_ = pagina(an, al, "#/pagar?m=70000&c=Taller%20Uno%20%3Cb%3E", (FB % (json.dumps(P_), "x", "false")).replace("cb(a.currentUser = {", "cb(null && {")); g_.wait_for_timeout(900); x_ = g_.inner_text("#root")
             ver("negocio.demo.px" in x_ and "$ 70.000" in x_.replace("\u00a0", " ") and "Taller Uno <b>" in x_ and "Persona Demo" in x_, "pagar: página pública sin iniciar sesión " + x_[:200]); foto(g_, f"pagar-{an}"); g_.close()
         ver([pg_ for pg_ in [w_.evaluate("[1, 21, 100, 101, 1000, 21000, 87500, 119000, 1000000, 2500000].map(enLetras).join('|')")]][0] == "un|veintiún|cien|ciento un|mil|veintiún mil|ochenta y siete mil quinientos|ciento diecinueve mil|un millón de|dos millones quinientos mil", "importe en letras")
+        # sistemas retirados: se dan de baja solos y no se ofrecen de nuevo; los vigentes quedan
+        R_ = copy.deepcopy(V)
+        for i_, u_ in (("rv1", "https://pos-vb.vercel.app/"), ("rv2", "https://diparma.vercel.app/"), ("rv3", "https://yendo-vincular.vercel.app/")): R_["svbd_resources/" + i_] = {"id": i_, "name": i_, "publicName": i_, "endpoint": u_, "kind": "website", "grupo": "propio", "clientId": None, "active": True}
+        q_ = pagina(1280, 860, "", FB % (json.dumps(R_), "vincularbusiness@gmail.com", "true")); q_.wait_for_timeout(3500); q_.evaluate("quitarRetirados()")
+        ver(q_.evaluate("['rv1','rv2','rv3'].map((i) => S.resources.find((r) => r.id === i).active).join()") == "false,false,true" and q_.evaluate("sistemasFaltantes().every((s) => !/pos-vb|diparma\\.vercel/.test(s.url))"), "retirados: salen de la vigilancia"); q_.close()
         # auditoría: aguanta el orden de campos de la nube y dos equipos a la vez; detecta cambios y faltantes
         a_ = pagina(1280, 860, "", FB % (json.dumps(V), "vincularbusiness@gmail.com", "true")); a_.wait_for_timeout(2600)
         r_ = a_.evaluate("""(() => { const c = S.clients[0], out = []; db.update('clients', c.id, { phone: '1', address: 'z' }); const base = JSON.stringify(S.audit); const v = () => verifyAudit();

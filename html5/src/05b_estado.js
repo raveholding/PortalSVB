@@ -46,7 +46,7 @@ const GRUPOS = { cliente: "Clientes", propio: "Propios", sinasignar: "Sin asigna
 const grupoDe = (r) => r.clientId ? "cliente" : r.grupo && r.grupo !== "cliente" ? r.grupo : "propio";
 const SISTEMAS_VB = /*SISTEMAS*/[];
 /* El portero dejó de publicarse suelto: pasa a formar parte del sistema de seguridad integral */
-const RETIRADOS = new Set(["raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
+const RETIRADOS = new Set(["pos-vb.vercel.app", "diparma.vercel.app", "raveholding.github.io/seguridadrave", "raveholding.github.io/porterocannabismatica"]);
 function quitarRetirados() { for (const r of S.resources.filter((r) => r.active && RETIRADOS.has(claveUrl(r.endpoint)))) { resolveAlerts("hb:" + r.id); db.update("resources", r.id, { active: false }); } }
 const sistemasFaltantes = () => { const hay = new Set(S.resources.filter((r) => r.active).map((r) => claveUrl(r.endpoint))); return SISTEMAS_VB.filter((s) => !hay.has(claveUrl(s.url))); };
 const slugSis = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
