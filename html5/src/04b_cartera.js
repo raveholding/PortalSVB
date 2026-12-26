@@ -15,7 +15,12 @@ const PLANES_WEB = [
 const PDV_FREE = "https://vincularbusiness.com.ar/gratis/usar";
 /* FREE no se cobra ni vence */
 const esFree = (s) => !!s && planOf(s)?.code === "FREE";
-const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por mes`;
+const PER_TXT = { 1: ["mensual", "por mes"], 3: ["trimestral", "cada 3 meses"], 6: ["semestral", "cada 6 meses"], 12: ["anual", "por año"], 24: ["por 2 años", "cada 2 años"] };
+const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(cuota(s))} ${PER_TXT[mesesDe(s)][1]}`;
+/* Módulos extra de la web: Crecer suma 1 a elección, Pro 3 y Total los trae todos */
+const MODULOS = { ventas: ["Ventas y fidelización", "Club, cupones, monedero y atención al cliente"], equipo: ["Equipo", "Fichaje, horarios, tareas y legajos"], logistica: ["Logística", "Reparto, preventa, remitos y depósitos"], digital: ["Tienda online", "Tienda, menú QR y pedidos por WhatsApp"], rubro: ["Paquete de su rubro", "Gastronomía, turnos, salud, taller o socios"] };
+const MOD_MAX = { CRECER: 1, PRO: 3 };
+const modulosTxt = (s) => planOf(s)?.code === "TOTAL" ? "Todos" : (s?.modulos || []).map((m) => MODULOS[m]?.[0]).filter(Boolean).join(", ");
 /* Pone los planes de la web en los portales que todavía tenían los primeros abonos (Esencial y Pro + IA).
    Agrega sólo los que faltan y no cambia precios ya editados. Los abonos viejos dejan de ofrecerse;
    quien ya tiene uno lo conserva, con su precio y su vencimiento, hasta que se le cambie el plan. */
@@ -107,7 +112,7 @@ function salud(cid) {
 function avisarVencimientos() {
   for (const s of S.subscriptions.filter((s) => s.status === "active" && s.vence && !esFree(s))) {
     const d = diasHasta(s.vence); const et = d < 0 ? "v" : [1, 3, 10].find((x) => d <= x); if (et == null) continue;
-    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(subPrice(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
+    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(cuota(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
   }
 }
 

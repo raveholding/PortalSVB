@@ -31,7 +31,7 @@ const A = {
   "menu-fijar": () => { MENU.poner("plegado", !menuPlegado()); document.activeElement?.blur?.(); render(); },
   "menu-grupo": (el) => { const c = MENU.leer("cerrados", []), g = el.dataset.id, ab = el.getAttribute("aria-expanded") === "true"; MENU.poner("cerrados", ab ? c.concat(g) : c.filter((x) => x !== g)); el.setAttribute("aria-expanded", String(!ab)); el.nextElementSibling.hidden = ab; },
   cobrar: () => { const L = S.clients.map((c) => ({ c, s: activeSub(c.id) })).filter((x) => x.s && !esFree(x.s) && x.c.status === "active").sort((a, b) => nombreDe(a.c).localeCompare(nombreDe(b.c))); if (!L.length) { toast("Primero cargale un plan pago a un cliente", "warn"); location.hash = "#/cobros"; return; }
-    openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(subPrice(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => { const id = formData(f).sub; setTimeout(() => A["sub-pago"]({ dataset: { id } }), 30); } }); },
+    openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(cuota(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => { const id = formData(f).sub; setTimeout(() => A["sub-pago"]({ dataset: { id } }), 30); } }); },
   "doc-wa": (el) => { const u = waRecibo(el.dataset.id); if (u) window.open(u, "_blank", "noopener"); },
   notif: () => { UI.notifOpen = !UI.notifOpen; render(); },
   "notif-read": () => { S.notifications.forEach((n) => n.read = true); save(); render(); },

@@ -4,7 +4,15 @@
 const clientName = (id) => { const c = db.get("clients", id); return c ? (c.tradeName || c.legalName) : "—"; };
 const userName = (id) => db.get("users", id)?.name ?? (id && isPortalUser() ? "Equipo de soporte" : "—");
 const planOf = (sub) => sub ? db.get("plans", sub.planId) : null;
-const subPrice = (sub) => sub ? (sub.priceOverride ?? planOf(sub)?.price ?? 0) : 0;
+/* Lo que paga de una vez por n meses: precio de lista con el descuento del período, o el acordado con el cliente.
+   priceOverride = precio final por mes acordado para SU período; en otro período se ajusta con el mismo criterio. */
+const descPer = (n) => (PERIODOS.find((x) => x[0] === n) || [0, "", 0])[2];
+const mesesDe = (sub) => PERIODOS.some((x) => x[0] === sub?.meses) ? sub.meses : 1;
+function cuota(sub, n = mesesDe(sub)) {
+  if (!sub) return 0; const o = sub.priceOverride, m = mesesDe(sub);
+  return o != null ? (n === m ? r2(o * n) : Math.round(o / (1 - descPer(m)) * n * (1 - descPer(n)))) : Math.round((planOf(sub)?.price ?? 0) * n * (1 - descPer(n)));
+}
+const subPrice = (sub) => sub ? r2(cuota(sub) / mesesDe(sub)) : 0;
 const activeSub = (clientId) => S.subscriptions.find((s) => s.clientId === clientId && s.status !== "canceled");
 
 /* ───────── Notificaciones + Telegram ───────── */

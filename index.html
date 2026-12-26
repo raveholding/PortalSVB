@@ -525,6 +525,13 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 .sis-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px;margin:14px 0 10px}.sis-datos span,.sis-datos small{display:block;font-size:11.5px;color:var(--fg-muted)}.sis-datos b{display:block;font-size:15px;margin:2px 0}
 .sugs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}.sugs[hidden]{display:none}.sugs button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--ink-850);color:var(--fg);font:600 12.5px inherit;font-family:inherit;cursor:pointer}.sugs button.on{border-color:#FF841A;background:color-mix(in srgb,#FF841A 14%,var(--ink-850))}
 .fsec{border:1px solid var(--line);border-radius:14px;padding:0 14px;margin-bottom:10px}.fsec summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;cursor:pointer;font-size:13.5px}.fsec summary span{color:var(--fg-muted);font-size:12px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.fsec summary b{white-space:nowrap}.fsec[open] summary{margin-bottom:8px}.fsec[open] summary span{visibility:hidden}.fsec.regla{padding:12px 14px}.fsec.regla .row.wrap{margin-top:8px}
+/* opciones para tocar: plan, período y módulos */
+.ops{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;min-width:0}.ops[hidden]{display:none}.ops legend{font-size:12.5px;font-weight:600;color:var(--fg-muted);margin-bottom:8px;padding:0}
+.op{position:relative;display:block;cursor:pointer}.op input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.op>span{display:block;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--ink-850)}
+.op b{display:block;font-size:14px}.op i{font-style:normal;font-size:12px;color:var(--ok)}.op small{display:block;font-size:12px;color:var(--fg-muted);margin-top:2px}
+.op input:checked+span{border-color:#FF841A;box-shadow:inset 0 0 0 1px #FF841A;background:color-mix(in srgb,#FF841A 10%,var(--ink-850))}.op input:focus-visible+span{outline:2px solid #FF841A;outline-offset:2px}.op input:disabled+span{opacity:.45}
+.pl-res{margin:4px 0 0}.pl-res .tot{font-size:25px;font-weight:800;margin:2px 0}.pl-res .tot small{font-size:14px;font-weight:600;color:var(--fg-muted)}.pl-res p{margin:4px 0 0;font-size:13px;color:var(--fg-muted)}
+@media (max-width:560px){.ops{grid-template-columns:repeat(2,minmax(0,1fr))}.op.ancho{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -1907,10 +1914,15 @@ const userName = (id) => {
   return (_b = (_a = db.get("users", id)) == null ? void 0 : _a.name) != null ? _b : id && isPortalUser() ? "Equipo de soporte" : "—";
 };
 const planOf = (sub) => sub ? db.get("plans", sub.planId) : null;
-const subPrice = (sub) => {
-  var _a, _b, _c;
-  return sub ? (_c = (_b = sub.priceOverride) != null ? _b : (_a = planOf(sub)) == null ? void 0 : _a.price) != null ? _c : 0 : 0;
-};
+const descPer = (n) => (PERIODOS.find((x) => x[0] === n) || [0, "", 0])[2];
+const mesesDe = (sub) => PERIODOS.some((x) => x[0] === (sub == null ? void 0 : sub.meses)) ? sub.meses : 1;
+function cuota(sub, n = mesesDe(sub)) {
+  var _a, _b;
+  if (!sub) return 0;
+  const o = sub.priceOverride, m = mesesDe(sub);
+  return o != null ? n === m ? r2(o * n) : Math.round(o / (1 - descPer(m)) * n * (1 - descPer(n))) : Math.round(((_b = (_a = planOf(sub)) == null ? void 0 : _a.price) != null ? _b : 0) * n * (1 - descPer(n)));
+}
+const subPrice = (sub) => sub ? r2(cuota(sub) / mesesDe(sub)) : 0;
 const activeSub = (clientId) => S.subscriptions.find((s) => s.clientId === clientId && s.status !== "canceled");
 function strHash(t) {
   let h1 = 2166136261, h2 = 5381;
@@ -2549,7 +2561,17 @@ const esFree = (s) => {
   var _a;
   return !!s && ((_a = planOf(s)) == null ? void 0 : _a.code) === "FREE";
 };
-const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(subPrice(s))} por mes`;
+const PER_TXT = { 1: ["mensual", "por mes"], 3: ["trimestral", "cada 3 meses"], 6: ["semestral", "cada 6 meses"], 12: ["anual", "por año"], 24: ["por 2 años", "cada 2 años"] };
+const precioTxt = (s) => esFree(s) ? "Gratis" : `${fmt.money(cuota(s))} ${PER_TXT[mesesDe(s)][1]}`;
+const MODULOS = { ventas: ["Ventas y fidelización", "Club, cupones, monedero y atención al cliente"], equipo: ["Equipo", "Fichaje, horarios, tareas y legajos"], logistica: ["Logística", "Reparto, preventa, remitos y depósitos"], digital: ["Tienda online", "Tienda, menú QR y pedidos por WhatsApp"], rubro: ["Paquete de su rubro", "Gastronomía, turnos, salud, taller o socios"] };
+const MOD_MAX = { CRECER: 1, PRO: 3 };
+const modulosTxt = (s) => {
+  var _a;
+  return ((_a = planOf(s)) == null ? void 0 : _a.code) === "TOTAL" ? "Todos" : ((s == null ? void 0 : s.modulos) || []).map((m) => {
+    var _a2;
+    return (_a2 = MODULOS[m]) == null ? void 0 : _a2[0];
+  }).filter(Boolean).join(", ");
+};
 const PLANES_VIEJOS = ["ESENCIAL", "PRO_IA"];
 const BASES = { equipo: "En su equipo, sin nube", propia: "Nube propia del cliente", vb: "Nube de Vincular Business", rave: "Nube de Rave Holding" };
 const PERSONALIZADOS = { "c-sebachavez": "propia", "c-bacano": "equipo", "c-movimientointeligente": "equipo", "c-cannabismatica": "rave", "c-medicinalterps": "rave" };
@@ -2667,7 +2689,7 @@ function avisarVencimientos() {
     const d = diasHasta(s.vence);
     const et = d < 0 ? "v" : [1, 3, 10].find((x) => d <= x);
     if (et == null) continue;
-    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(subPrice(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
+    notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(cuota(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
   }
 }
 function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
@@ -4023,7 +4045,7 @@ const A = {
       location.hash = "#/cobros";
       return;
     }
-    openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(subPrice(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => {
+    openModal("Registrar cobro", field("¿Qué cliente pagó?", `<select class="in" name="sub">${opts(L.map(({ c, s }) => [s.id, `${nombreDe(c)} · ${fmt.money(cuota(s))}`]))}</select>`), { submitLabel: "Seguir", submit: (f) => {
       const id = formData(f).sub;
       setTimeout(() => A["sub-pago"]({ dataset: { id } }), 30);
     } });
@@ -4712,7 +4734,7 @@ function pendientes() {
     const e = subEstado(activeSub(c.id)), go = "#/cliente?id=" + c.id, su = activeSub(c.id), cob = can("billing.manage") && su ? "#/cobros?avisar=" + su.id : go, env = avisadoEste(su) ? " · cobro ya enviado" : " · tocá para mandarle el cobro";
     if (pagoInformado(c.id)) add(2, `${nombreDe(c)} avisó un pago`, "Confirmalo para correr el vencimiento", go);
     else if (["gracia", "vencida"].includes(e.k)) add(e.k === "vencida" ? 2 : 1, `${nombreDe(c)}: plan vencido`, `Venció ${enDias(e.dias)}` + env, cob);
-    else if (e.k === "porvencer") add(1, `${nombreDe(c)}: vence ${enDias(e.dias)}`, fmt.date(activeSub(c.id).vence) + " · " + fmt.money(subPrice(activeSub(c.id))) + env, cob);
+    else if (e.k === "porvencer") add(1, `${nombreDe(c)}: vence ${enDias(e.dias)}`, fmt.date(activeSub(c.id).vence) + " · " + fmt.money(cuota(activeSub(c.id))) + env, cob);
   }
   if (can("tickets.read")) for (const t of S.tickets.filter((t2) => ["open", "in_progress"].includes(t2.status) && !t2.subject.startsWith("Pago informado"))) {
     const late = new Date(t.slaDue) < Date.now();
@@ -4808,7 +4830,7 @@ function viewCliente() {
     ${card("Historial", `<ul class="list">${ints.slice(0, 12).map((i) => `<li><div class="row"><b class="small grow">${esc(i.subject)}</b><span class="xs subtle">${INT_KIND[i.kind] || ""} · ${esc(userName(i.userId))} · ${fmt.rel(i.at)}</span></div>${i.body ? `<div class="small muted">${esc(i.body)}</div>` : ""}${i.adjunto ? btn("Ver comprobante", "adj-ver", { sm: true, tone: "ghost", data: { id: i.adjunto } }) : ""}</li>`).join("") || '<li class="empty">Sin contactos registrados</li>'}</ul>`, { action: can("crm.write") ? btn("Registrar contacto", "ci-new", { sm: true, data: { id } }) : "" })}
   </div><div class="grid" style="align-content:start">
     ${card("Plan y vencimiento", `<div class="card-b">${s ? `<div class="row between"><b style="font-size:17px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k)}</div>
-        <div class="datos"><div><span>Abono</span>${precioTxt(s)}</div><div><span>Vence</span>${esFree(s) ? "No vence" : s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
+        <div class="datos"><div><span>Paga</span>${precioTxt(s)}${mesesDe(s) > 1 && !esFree(s) ? ` (${fmt.money(subPrice(s))} por mes)` : ""}</div>${s.medio && !esFree(s) ? `<div><span>Cómo paga</span>${METHODS[s.medio]}</div>` : ""}${modulosTxt(s) ? `<div><span>Módulos</span>${esc(modulosTxt(s))}</div>` : ""}<div><span>Vence</span>${esFree(s) ? "No vence" : s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
         ${bill ? `<div class="row wrap">${esFree(s) ? "" : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } }) + (s.status === "suspended" ? "" : btn(icon("wa") + "Cobrar", "sub-cobro", { tone: "wa", sm: true, data: { id: s.id } }))}${btn(esFree(s) ? "Cambiar de plan" : "Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
     ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
@@ -4835,7 +4857,7 @@ function viewCobros() {
     var _a, _b, _c, _d;
     return !!b.pi - !!a.pi || ((_b = (_a = a.s) == null ? void 0 : _a.vence) != null ? _b : "9999").localeCompare((_d = (_c = b.s) == null ? void 0 : _c.vence) != null ? _d : "9999");
   });
-  const n = (...k) => L.filter((x) => k.includes(x.e.k)), bill = can("billing.manage"), tot = (a) => fmt.money(a.reduce((t, x) => t + subPrice(x.s), 0));
+  const n = (...k) => L.filter((x) => k.includes(x.e.k)), bill = can("billing.manage"), tot = (a) => fmt.money(a.reduce((t, x) => t + cuota(x.s), 0));
   const ven = n("vencida", "gracia"), por = n("porvencer"), av = routeParam("avisar");
   if (av) {
     history.replaceState(null, "", "#/cobros");
@@ -4955,21 +4977,91 @@ function invitar(u) {
 3. Confirmá el correo que te llega`;
   openModal("Invitar a " + esc(u.name), `<p class="muted mb">Mandale este mensaje. La primera vez que entre crea su cuenta con su contraseña o con Google.</p><textarea class="in" id="inv-txt" rows="8" readonly>${esc(t)}</textarea>`, { footer: `<div class="modal-f">${btn("Copiar mensaje", "acc-copiar")}${telWa(c.phone) ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), t))}">${icon("wa")}Enviar por WhatsApp</a>` : ""}</div>` });
 }
+const MEDIOS_PLAN = ["transfer", "mercadopago", "cash", "debit", "credit", "other"];
 function subForm(s, cid) {
-  var _a, _b;
-  const c = db.get("clients", cid);
-  return `<div class="fgrid">${field("Plan", `<select class="in" name="planId">${opts(S.plans.filter((p) => p.active || p.id === (s == null ? void 0 : s.planId)).sort((a, b) => b.active - a.active || a.tier - b.tier).map((p) => [p.id, `${p.name} · ${p.price ? fmt.money(p.price) : "gratis"}${p.active ? "" : " (plan anterior)"}`]), (_a = s == null ? void 0 : s.planId) != null ? _a : "vb-base")}</select>`)}
-    ${field("Precio pactado por mes", `<input class="in num" type="number" min="0" name="precio" value="${(_b = s == null ? void 0 : s.priceOverride) != null ? _b : ""}">`, "Vacío: usa el precio del plan.")}
-    ${field("Vence", `<input class="in" type="date" name="vence" value="${s ? s.vence || "" : sumarMeses(todayISO(), 1)}">`)}</div><p class="xs subtle" id="sub-nota" data-t="${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.">${esc(nombreDe(c))} va a ver el plan y el vencimiento en su portal.</p>`;
+  var _a, _b, _c, _d;
+  const c = db.get("clients", cid), L = S.plans.filter((p) => p.active || p.id === (s == null ? void 0 : s.planId)).sort((a, b) => b.active - a.active || a.tier - b.tier);
+  const el = (_a = s == null ? void 0 : s.planId) != null ? _a : c.tipoSistema === "personalizado" ? "vb-pro" : "vb-base", act = L.some((p) => p.id === el) ? el : (_b = L[0]) == null ? void 0 : _b.id;
+  const op = (n, v, on, a, b) => `<label class="op"><input type="radio" name="${n}" value="${esc(v)}" ${on ? "checked" : ""}><span><b>${a}</b><small ${n === "meses" ? `data-per="${v}"` : ""}>${b}</small></span></label>`;
+  return `<fieldset class="ops"><legend>Plan</legend>${L.map((p) => op("planId", p.id, p.id === act, esc(p.name), `${p.price ? fmt.money(p.price) + " por mes" : "Gratis"}${p.active ? "" : " · plan anterior"}`)).join("")}</fieldset>
+    <p class="small muted" id="pl-nota" style="margin:-6px 0 14px"></p>
+    <fieldset class="ops" id="pl-mods"><legend id="pl-mods-t"></legend>${Object.entries(MODULOS).map(([k, [n, d]]) => {
+    var _a2;
+    return `<label class="op ancho"><input type="checkbox" name="mods" value="${k}" ${((_a2 = s == null ? void 0 : s.modulos) == null ? void 0 : _a2.includes(k)) ? "checked" : ""}><span><b>${n}</b><small>${d}</small></span></label>`;
+  }).join("")}</fieldset>
+    <div id="pl-pago"><fieldset class="ops"><legend>Cada cuánto paga</legend>${PERIODOS.map(([n, l, d]) => op("meses", n, n === mesesDe(s), `${n === 1 ? "Mensual" : l}${d ? ` <i>−${d * 100} %</i>` : ""}`, "")).join("")}</fieldset>
+    <div class="fgrid">${field("Cómo paga", `<select class="in" name="medio">${opts(MEDIOS_PLAN.map((m) => [m, METHODS[m]]), (_c = s == null ? void 0 : s.medio) != null ? _c : "transfer")}</select>`)}
+      ${field("Precio acordado por mes (opcional)", `<input class="in num" type="number" min="0" step="0.01" inputmode="decimal" name="precio" value="${(_d = s == null ? void 0 : s.priceOverride) != null ? _d : ""}">`, "Sólo si arreglaste otro precio. Es el final: no se le suma descuento.")}
+      ${s ? field("Próximo vencimiento", `<input class="in" type="date" name="vence" value="${s.vence || ""}">`) : `${field("Empieza", `<input class="in" type="date" name="inicio" value="${todayISO()}">`)}${field("Primer pago", `<select class="in" name="primer">${opts([["cobrar", "Mandarle el cobro ahora"], ["pago", "Ya pagó: registrar el pago"], ["luego", "Cobrarlo más adelante"], ["aldia", "Ya está al día"]], "cobrar")}</select>`)}${field("Pagado hasta", `<input class="in" type="date" name="vence">`)}`}
+      ${!telWa(c.phone) && can("crm.write") ? field("WhatsApp del cliente", `<input class="in" name="phone" type="tel" placeholder="387 555 1234">`, "Para mandarle los cobros.") : ""}</div></div>
+    <div class="sis-res pl-res" id="sub-nota" role="status"></div>`;
 }
-const leerSub = (f) => {
-  var _a;
+function leerSub(f, s) {
+  var _a, _b;
   need("billing.manage");
-  const d = formData(f);
-  if (!d.planId) throw new Error("Elegí un plan");
-  if (((_a = db.get("plans", d.planId)) == null ? void 0 : _a.code) === "FREE") return { planId: d.planId, priceOverride: null, vence: null, trial: false };
-  return { planId: d.planId, priceOverride: d.precio === "" ? null : r2(d.precio), vence: d.vence || null, trial: false };
-};
+  const d = formData(f), p = db.get("plans", d.planId);
+  if (!p) throw new Error("Elegí un plan");
+  if (p.code === "FREE") return { planId: p.id, priceOverride: null, vence: null, trial: false, meses: 1, medio: null, modulos: [] };
+  const meses = +d.meses || 1, precio = String((_a = d.precio) != null ? _a : "").trim(), iso = (x) => /^\d{4}-\d\d-\d\d$/.test(x || "");
+  if (precio !== "" && !(Number(precio) > 0)) throw new Error("El precio acordado tiene que ser mayor que 0. Si no hay, dejalo vacío");
+  const mods = new FormData(f).getAll("mods").slice(0, (_b = MOD_MAX[p.code]) != null ? _b : 0), r = { planId: p.id, priceOverride: precio === "" ? null : r2(precio), trial: false, meses, medio: d.medio, modulos: mods };
+  if (s) return __spreadProps(__spreadValues({}, r), { vence: d.vence || null });
+  if (!iso(d.inicio)) throw new Error("Elegí cuándo empieza");
+  if (d.primer === "aldia" && !iso(d.vence)) throw new Error("Elegí hasta cuándo está pagado");
+  return __spreadProps(__spreadValues({}, r), { startedAt: d.inicio, vence: d.primer === "aldia" ? d.vence : d.inicio });
+}
+function planVivo(s, cid) {
+  const f = $("#modal-form"), e = f == null ? void 0 : f.elements;
+  if (!(e == null ? void 0 : e.planId)) return;
+  const c = db.get("clients", cid);
+  let tocado = false;
+  const pinta = (ev) => {
+    var _a, _b, _c;
+    const p = db.get("plans", e.planId.value), free = p.code === "FREE", max = MOD_MAX[p.code] || 0, meses = +e.meses.value, v = { planId: p.id, meses, priceOverride: Number(e.precio.value) > 0 ? r2(e.precio.value) : null };
+    const M = [...f.querySelectorAll("[name=mods]")];
+    if (max === 1 && ((_a = ev == null ? void 0 : ev.target) == null ? void 0 : _a.name) === "mods" && ev.target.checked) M.forEach((m) => {
+      m.checked = m === ev.target;
+    });
+    let n = 0;
+    M.forEach((m) => {
+      if (m.checked && ++n > max && max) {
+        m.checked = false;
+        n--;
+      }
+    });
+    M.forEach((m) => {
+      m.disabled = max > 1 && n >= max && !m.checked;
+    });
+    $("#pl-mods").hidden = !max;
+    $("#pl-mods-t").textContent = max === 1 ? "Qué módulo suma" : `Qué módulos suma (${n} de ${max})`;
+    $("#pl-pago").hidden = free;
+    $("#pl-nota").textContent = c.tipoSistema === "personalizado" && p.tier < 3 && PLANES_WEB.some((x) => x.id === p.id) ? "Su sistema es personalizado: en la web, esos arrancan desde Pro." : p.code === "TOTAL" ? "Incluye todos los módulos y el asistente con IA." : p.code === "BASE" ? "El sistema base completo, sin módulos extra." : p.lema || "";
+    f.querySelectorAll("[data-per]").forEach((x) => {
+      const k = +x.dataset.per;
+      x.textContent = `${fmt.money(cuota({ planId: p.id, meses: k }, k) / k)} por mes`;
+    });
+    e.precio.placeholder = String(Math.round(cuota({ planId: p.id, meses }) / meses));
+    if (e.primer) {
+      const al = e.primer.value === "aldia";
+      e.vence.closest(".field").hidden = !al;
+      if ((ev == null ? void 0 : ev.target) === e.vence) tocado = true;
+      if (!tocado && e.inicio.value) e.vence.value = sumarMeses(e.inicio.value, meses);
+    } else if (!free && !e.vence.value && ((_b = ev == null ? void 0 : ev.target) == null ? void 0 : _b.name) === "planId") e.vence.value = sumarMeses(todayISO(), meses);
+    const R = $("#sub-nota");
+    if (free) {
+      R.innerHTML = "<b>Gratis para siempre</b><p>No lleva precio ni vencimiento.</p>";
+      return;
+    }
+    const tot = cuota(v), lista = p.price * meses, aho = lista - tot, ini = (_c = e.inicio) == null ? void 0 : _c.value;
+    const cuando = s ? e.vence.value ? `Vence el ${fmt.date(e.vence.value)}.` : "Sin vencimiento cargado." : e.primer.value === "aldia" ? e.vence.value ? `Próximo cobro: ${fmt.date(e.vence.value)}.` : "" : ini ? `Primer pago: ${fmt.date(ini)}. Cuando lo registres, vence el ${fmt.date(sumarMeses(ini, meses))}.` : "";
+    R.innerHTML = `<span class="xs subtle">${esc(nombreDe(c))} paga</span><div class="num tot">${fmt.money(tot, !Number.isInteger(tot))} <small>${PER_TXT[meses][1]}</small></div><p>${meses > 1 ? `Son ${fmt.money(tot / meses)} por mes. ` : ""}${v.priceOverride != null ? "Precio acordado. " : ""}${aho > 0 ? `Ahorra ${fmt.money(aho)}${meses > 1 ? " frente a pagar mes a mes" : ""}. ` : ""}${cuando}</p>`;
+  };
+  f.addEventListener("change", pinta);
+  f.addEventListener("input", (ev) => {
+    if (/number|date/.test(ev.target.type)) pinta(ev);
+  });
+  pinta();
+}
 Object.assign(A, {
   "acc-nuevo": (el) => {
     const c = db.get("clients", el.dataset.cid);
@@ -5039,23 +5131,29 @@ Object.assign(A, {
   "ci-new": (el) => openModal("Registrar contacto", `<div class="fgrid">${field("Tipo", `<select class="in" id="ci-kind">${opts(Object.entries(INT_KIND).filter(([k]) => k !== "ticket"))}</select>`)}${field("Asunto", `<input class="in" id="ci-subject">`)}${field("Detalle", `<textarea class="in" id="ci-body" rows="3"></textarea>`, "", "full")}</div>`, { footer: `<div class="modal-f">${btn("Guardar", "ci-add", { tone: "primary", data: { id: el.dataset.id } })}</div>` }),
   "sub-alta": (el) => {
     const cid = el.dataset.id;
-    openModal("Cargar plan", subForm(null, cid), { submit: (f) => {
-      const d = leerSub(f);
+    openModal(`Plan de ${esc(clientName(cid))}`, subForm(null, cid), { submitLabel: "Guardar plan", submit: (f) => {
+      var _a;
+      const d = leerSub(f), x = formData(f), cobra = d.vence !== null;
       const s = createSubscription(cid, d.planId, d.priceOverride);
-      db.update("subscriptions", s.id, { vence: d.vence, trial: d.trial });
+      db.update("subscriptions", s.id, d);
+      if (((_a = x.phone) == null ? void 0 : _a.trim()) && cobra) db.update("clients", cid, { phone: x.phone.trim() });
+      if (cobra && x.primer === "cobrar") setTimeout(() => A["sub-cobro"]({ dataset: { id: s.id } }), 60);
+      if (cobra && x.primer === "pago") setTimeout(() => A["sub-pago"]({ dataset: { id: s.id } }), 60);
       return "Plan cargado";
     } });
-    subFormFree();
+    planVivo(null, cid);
   },
   "sub-editar": (el) => {
     const s = db.get("subscriptions", el.dataset.id);
-    openModal("Editar plan", subForm(s, s.clientId), { submit: (f) => {
-      const d = leerSub(f);
+    openModal(`Plan de ${esc(clientName(s.clientId))}`, subForm(s, s.clientId), { submit: (f) => {
+      var _a;
+      const d = leerSub(f, s), x = formData(f);
       if (d.planId !== s.planId) changePlan(s.id, d.planId);
-      db.update("subscriptions", s.id, { priceOverride: d.priceOverride, vence: d.vence, trial: d.trial });
+      db.update("subscriptions", s.id, d);
+      if (((_a = x.phone) == null ? void 0 : _a.trim()) && d.vence) db.update("clients", s.clientId, { phone: x.phone.trim() });
       return "Plan actualizado";
     } });
-    subFormFree();
+    planVivo(s, s.clientId);
   },
   "sub-susp": async (el) => {
     const s = db.get("subscriptions", el.dataset.id), sus = s.status === "suspended";
@@ -5072,13 +5170,10 @@ Object.assign(A, {
   "sub-pago": (el) => {
     const s = db.get("subscriptions", el.dataset.id);
     if (esFree(s)) return toast("El plan FREE no se cobra. Primero pasalo a otro plan.", "warn");
-    const precio = subPrice(s), desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), op = can("pos.operate"), caja = op && !!openSessionOf();
-    const calc = (n) => {
-      const x = PERIODOS.find((q) => q[0] === n);
-      return Math.round(precio * n * (1 - x[2]));
-    };
-    openModal(`Registrar pago · ${esc(clientName(s.clientId))}`, `<div class="fgrid">${field("Período que paga", `<select class="in" name="meses">${PERIODOS.map(([n, l, d]) => `<option value="${n}" data-vence="${sumarMeses(desde, n)}" data-total="${calc(n)}">${l}${d ? ` (${d * 100} % de descuento)` : ""}</option>`).join("")}</select>`)}
-      ${field("Nuevo vencimiento", `<input class="in" type="date" name="vence" value="${sumarMeses(desde, 1)}">`)}${field("Importe", `<input class="in num" type="number" min="0" step="0.01" name="amount" value="${calc(1)}">`)}${field("Medio de pago", `<select class="in" name="method">${opts(Object.entries(METHODS), "transfer")}</select>`)}
+    const desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), op = can("pos.operate"), caja = op && !!openSessionOf();
+    const calc = (n) => cuota(s, n), m0 = mesesDe(s);
+    openModal(`Registrar pago · ${esc(clientName(s.clientId))}`, `<div class="fgrid">${field("Período que paga", `<select class="in" name="meses">${PERIODOS.map(([n, l, d]) => `<option value="${n}" data-vence="${sumarMeses(desde, n)}" data-total="${calc(n)}" ${n === m0 ? "selected" : ""}>${l}${d ? ` (${d * 100} % de descuento)` : ""}</option>`).join("")}</select>`)}
+      ${field("Nuevo vencimiento", `<input class="in" type="date" name="vence" value="${sumarMeses(desde, m0)}">`)}${field("Importe", `<input class="in num" type="number" min="0" step="0.01" name="amount" value="${calc(m0)}">`)}${field("Medio de pago", `<select class="in" name="method">${opts(Object.entries(METHODS), s.medio || "transfer")}</select>`)}
       ${field("Comprobante que te mandó el cliente (opcional)", `<input class="in" type="file" name="adj" accept="image/*,application/pdf">`, "Foto, captura o PDF. Queda en su historial; sólo lo ve el equipo.", "full")}</div>
       <label class="row small"><input type="checkbox" name="recibo" ${op ? "checked" : "disabled"}> Emitir recibo para imprimir o enviar</label><p class="xs subtle" style="margin-top:6px">${!op ? "Tu usuario no opera la caja: se corre el vencimiento sin recibo." : caja ? "El cliente ve el recibo en su portal." : "El cliente ve el recibo en su portal. La caja está cerrada: se abre sola, con fondo $ 0, para registrar el cobro."}</p>`, {
       submitLabel: "Registrar pago",
@@ -5221,8 +5316,8 @@ const bloqueVence = (d) => {
   if (!s) return "";
   const txt = { aldia: `Vence el ${fmt.date(s.vence)}`, porvencer: `Vence ${enDias(e.dias)}, el ${fmt.date(s.vence)}`, gracia: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando`, vencida: `Venció el ${fmt.date(s.vence)}. Tu sistema sigue funcionando. Escribinos para ponerlo al día`, suspendida: "Tu sistema sigue funcionando igual. Escribinos para reactivarlo", sinfecha: "" }[e.k];
   if (e.k === "free") return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p.name)}</b>${mapPill(SUB_EST, "free")}</div><p class="muted" style="margin:6px 0 14px">No pagás nada y no vence. Cuando quieras más, pasás al sistema completo sin perder tus productos ni tus ventas.</p><div class="row wrap"><a class="btn outline" target="_blank" rel="noopener" href="${PDV_FREE}">Abrir el punto de venta</a>${btn("Ver los planes", "ptab", { tone: "primary", data: { id: "plan" } })}</div></div>`);
-  return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${fmt.money(subPrice(s))} por mes${txt ? ". " + txt + "." : "."}</p>
-    ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap">${datosCobro().alias ? `<a class="btn outline" target="_blank" rel="noopener" href="${esc(linkPago(d.c, subPrice(s)))}">Datos para pagar</a>` : ""}<a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${(p == null ? void 0 : p.name) || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}${datosCobro().alias ? "WhatsApp" : "Pedir datos de pago"}</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
+  return card("Tu plan", `<div class="card-b"><div class="row between"><b style="font-size:18px">${esc(p == null ? void 0 : p.name)}</b>${mapPill(SUB_EST, e.k === "sinfecha" ? "aldia" : e.k)}</div><p class="muted" style="margin:6px 0 14px">${precioTxt(s)}${txt ? ". " + txt + "." : "."}</p>
+    ${pi ? `<div class="notice" style="margin:0">Recibimos tu aviso de pago ${fmt.rel(pi.at)}. Lo confirmamos a la brevedad.</div>` : `<div class="row wrap">${datosCobro().alias ? `<a class="btn outline" target="_blank" rel="noopener" href="${esc(linkPago(d.c, cuota(s)))}">Datos para pagar</a>` : ""}<a class="btn outline" target="_blank" rel="noopener" href="${waVB(`Hola Vincular Business! Quiero pagar el plan ${(p == null ? void 0 : p.name) || ""} de ${nombreDe(d.c)}. ¿Me pasan los datos?`)}">${icon("wa")}${datosCobro().alias ? "WhatsApp" : "Pedir datos de pago"}</a>${btn("Ya pagué", "portal-pago", { tone: ["porvencer", "gracia", "vencida"].includes(e.k) ? "primary" : "outline" })}</div>`}</div>`);
 };
 const listaTk = (L) => `<ul class="list">${L.map((t) => `<li class="row" style="cursor:pointer" data-act="tk-open" data-id="${t.id}"><span class="grow"><b class="small">${esc(t.subject)}</b><div class="xs subtle">${t.number == null ? "" : tkNo(t) + " · "}${fmt.rel(t.at)}</div></span>${mapPill(TICKET_STATUS, t.status)}</li>`).join("") || '<li class="empty">No tenés pedidos abiertos</li>'}</ul>`;
 const PV = {
@@ -5261,10 +5356,11 @@ Object.assign(A, {
     (_b = $("#portal-ticket [name=subject]")) == null ? void 0 : _b.focus();
   },
   "portal-pago": () => {
+    var _a;
     const cid = currentUser().clientId;
     if (esFree(activeSub(cid))) return toast("Tu plan es gratis: no tenés nada que pagar", "ok");
     if (pagoInformado(cid)) return toast("Ya recibimos tu aviso de pago", "warn");
-    openModal("Avisar un pago", `<div class="fgrid">${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="amount" value="${subPrice(activeSub(cid)) || ""}">`)}${field("Medio de pago", `<select class="in" name="method">${opts([["transfer", "Transferencia"], ["mercadopago", "Mercado Pago"], ["cash", "Efectivo"], ["other", "Otro"]])}</select>`)}${field("Fecha", `<input class="in" type="date" name="date" value="${todayISO()}" max="${todayISO()}">`)}${field("Número de operación (opcional)", `<input class="in" name="ref">`)}</div>`, { submitLabel: "Avisar pago", submit: (f) => {
+    openModal("Avisar un pago", `<div class="fgrid">${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="amount" value="${cuota(activeSub(cid)) || ""}">`)}${field("Medio de pago", `<select class="in" name="method">${opts([["transfer", "Transferencia"], ["mercadopago", "Mercado Pago"], ["cash", "Efectivo"], ["other", "Otro"]], (_a = activeSub(cid)) == null ? void 0 : _a.medio)}</select>`)}${field("Fecha", `<input class="in" type="date" name="date" value="${todayISO()}" max="${todayISO()}">`)}${field("Número de operación (opcional)", `<input class="in" name="ref">`)}</div>`, { submitLabel: "Avisar pago", submit: (f) => {
       const d = formData(f);
       if (!(Number(d.amount) > 0)) throw new Error("Poné el importe que pagaste");
       createTicket({ clientId: cid, category: "facturacion", priority: "high", subject: `Pago informado · ${fmt.money(Number(d.amount))}`, description: `${METHODS[d.method]} del ${fmt.date(d.date)}${d.ref ? " · operación " + d.ref : ""}` });
@@ -6763,7 +6859,7 @@ function printContrato(id) {
     <p style="margin-top:14px">En la ciudad de Salta, a los <span class="linea" style="min-width:40px">&nbsp;</span> días del mes de <span class="linea" style="min-width:90px">&nbsp;</span> de ${(/* @__PURE__ */ new Date()).getFullYear()}, entre <b>${esc(vbEmpresa())}</b>${S.settings.cuit ? ", CUIT " + esc(S.settings.cuit) : ", CUIT " + L("")}, con domicilio en ${L("")} (en adelante, «el Proveedor»), y ${L(c.legalName)}${c.tradeName && c.tradeName !== c.legalName ? " («" + esc(c.tradeName) + "»)" : ""}, CUIT ${L(c.taxId)}, con domicilio en ${L(c.address)} (en adelante, «el Cliente»), acuerdan lo siguiente:</p>
     <ol>
       <li><b>Objeto.</b> El Proveedor brinda al Cliente el uso del sistema de gestión Vincular Business${res.length ? " y los servicios: " + res.map((r) => esc(r.publicName || r.name)).join(", ") : ""}, con su implementación, actualizaciones, respaldo de datos en la nube y soporte.</li>
-      <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L("")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
+      <li><b>Plan y precio.</b> Plan ${L(p ? p.name : "")} por un precio de ${L(s ? fmt.money(subPrice(s)) : "")} por mes, en pesos argentinos, pagadero por período ${L(s && !esFree(s) && s.meses ? PER_TXT[mesesDe(s)][0] : "")} (mensual, trimestral, semestral o anual) por transferencia bancaria. El Proveedor emite factura por cada pago.</li>
       <li><b>Activación.</b> El servicio se activa al contratar el plan. No hay cobros ni renovaciones automáticas.</li>
       <li><b>Vigencia y baja.</b> El servicio se renueva por período a pedido del Cliente. El Cliente puede pedir la baja en cualquier momento por el mismo medio por el que contrató. Si contrató a distancia como consumidor, puede revocar la contratación dentro de los 10 días corridos sin costo (art. 34, Ley 24.240).</li>
       <li><b>Falta de pago.</b> Si un período no se paga, el Proveedor avisa al Cliente por el sistema y por WhatsApp para regularizarlo.</li>
@@ -6919,7 +7015,7 @@ const importeTexto = (n) => {
   return l ? `${t} (${l} ${n === 1 ? "peso argentino" : "pesos argentinos"})` : t;
 };
 const yaPago = (cid) => S.interactions.some((i) => i.clientId === cid && /^Pago registrado/.test(i.subject)) || S.documents.some((d) => d.clientId === cid && d.type === "receipt" && d.status !== "voided");
-const tipoCobro = (s) => ["porvencer", "gracia", "vencida"].includes(subEstado(s).k) || yaPago(s.clientId) ? "mensual" : "alta";
+const tipoCobro = (s) => !yaPago(s.clientId) && s.vence && s.vence === s.startedAt ? "alta" : ["porvencer", "gracia", "vencida"].includes(subEstado(s).k) || yaPago(s.clientId) ? "mensual" : "alta";
 function mensajeCobro(s, tipo, monto) {
   const c = db.get("clients", s.clientId), n = nombreDe(c), q = datosCobro(), e = subEstado(s), firma = [q.titular, vbEmpresa()].filter(Boolean).join(" – ");
   const det = tipo === "alta" ? `Te envío el detalle correspondiente a la activación y puesta en marcha de tu sistema en ${vbEmpresa()}:
@@ -6929,7 +7025,7 @@ Detalle:
 * Entrega e implementación del sistema 100 % BONIFICADA.
 * Alojamiento en la nube, mantenimiento técnico y actualizaciones.` : `Te envío el detalle del abono de tu sistema en ${vbEmpresa()}:
 
-Concepto: Abono mensual, mantenimiento y actualizaciones – ${n}.${s.vence ? `
+Concepto: Abono ${PER_TXT[mesesDe(s)][0]}, mantenimiento y actualizaciones – ${n}.${s.vence ? `
 ${e.dias < 0 ? "Venció" : "Vence"}: ${fmt.date(s.vence)}.` : ""}
 Detalle:
 * Alojamiento en la nube, mantenimiento técnico y actualizaciones.`;
@@ -6938,7 +7034,7 @@ ${det}
 
 Importe: ${importeTexto(monto)}.
 
-Podés abonar a través de transferencia:
+${s.medio === "cash" ? "Quedamos en que abonás en efectivo: avisame qué día te queda cómodo. Si preferís transferir:" : "Podés abonar a través de transferencia:"}
 
 Alias: ${q.alias || ""}${q.billetera ? `
 Billetera digital: ${q.billetera}` : ""}${q.titular ? `
@@ -7107,21 +7203,6 @@ async function enviarRecibo(id) {
   setTimeout(() => URL.revokeObjectURL(u), 2e3);
   toast("Se descargó la imagen del recibo: adjuntala en el chat");
 }
-function subFormFree() {
-  var _a;
-  const sel = $("#modal-form [name=planId]");
-  if (!sel) return;
-  const pinta = () => {
-    var _a2;
-    const free = ((_a2 = db.get("plans", sel.value)) == null ? void 0 : _a2.code) === "FREE", v = $("#modal-form [name=vence]"), p = $("#modal-form [name=precio]");
-    v.closest(".field").hidden = p.closest(".field").hidden = free;
-    if (free) p.value = v.value = "";
-    else if (!v.value) v.value = sumarMeses(todayISO(), 1);
-    $("#sub-nota").textContent = free ? "El plan FREE es gratis para siempre: no lleva precio ni vencimiento." : $("#sub-nota").dataset.t;
-  };
-  sel.addEventListener("change", pinta);
-  if (((_a = db.get("plans", sel.value)) == null ? void 0 : _a.code) === "FREE") pinta();
-}
 Object.assign(A, {
   "cobro-datos": (el) => {
     var _a;
@@ -7165,10 +7246,10 @@ Object.assign(A, {
       toast("Primero cargá tu alias y titular", "warn");
       return A["cobro-datos"]({ dataset: { id: s.id } });
     }
-    const c = db.get("clients", s.clientId), t0 = tipoCobro(s), m0 = subPrice(s);
+    const c = db.get("clients", s.clientId), t0 = tipoCobro(s), m0 = cuota(s);
     openModal(
       `Cobrar · ${esc(nombreDe(c))}`,
-      `<div class="fgrid">${field("Qué le cobrás", `<select class="in" name="tipo">${opts([["alta", "Activación del sistema"], ["mensual", "Abono mensual"]], t0)}</select>`)}${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="monto" value="${m0 || ""}">`)}
+      `<div class="fgrid">${field("Qué le cobrás", `<select class="in" name="tipo">${opts([["alta", "Activación del sistema"], ["mensual", "Abono " + PER_TXT[mesesDe(s)][0]]], t0)}</select>`)}${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="monto" value="${m0 || ""}">`)}
       ${field("Mensaje", `<textarea class="in" name="texto" rows="12">${esc(mensajeCobro(s, t0, m0))}</textarea>`, "Podés corregirlo antes de enviarlo. Si cambiás el importe, se arma de nuevo.", "full")}</div>${telWa(c.phone) ? "" : '<p class="small t-warn">Este cliente no tiene teléfono cargado: WhatsApp te va a pedir que elijas el chat.</p>'}`,
       { wide: true, footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Ver QR", "cobro-qr", { data: { id: s.id } })}${btn("Copiar", "cobro-copiar")}${btn(icon("wa") + "Enviar por WhatsApp", "cobro-wa", { tone: "wa", data: { id: s.id } })}</div>` }
     );
@@ -7187,7 +7268,7 @@ Object.assign(A, {
     run(() => {
       need("billing.manage");
       db.update("subscriptions", s.id, { avisado: { at: nowISO(), vence: s.vence || null } }, { silent: true });
-      db.insert("interactions", { clientId: c.id, userId: currentUser().id, kind: "note", subject: `Cobro preparado por WhatsApp · ${fmt.money(r2(m))}`, body: f.tipo.value === "alta" ? "Activación del sistema" : "Abono mensual", at: nowISO() });
+      db.insert("interactions", { clientId: c.id, userId: currentUser().id, kind: "note", subject: `Cobro preparado por WhatsApp · ${fmt.money(r2(m))}`, body: f.tipo.value === "alta" ? "Activación del sistema" : "Abono " + PER_TXT[mesesDe(s)][0], at: nowISO() });
       closeModal();
     }, "Se abrió WhatsApp con el mensaje listo: tocá enviar");
   },
@@ -7203,7 +7284,7 @@ Object.assign(A, {
   },
   "cobro-qr": (el) => {
     var _a;
-    const s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number((_a = $("#modal-form [name=monto]")) == null ? void 0 : _a.value) || subPrice(s), u = linkPago(c, m), q = datosCobro();
+    const s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number((_a = $("#modal-form [name=monto]")) == null ? void 0 : _a.value) || cuota(s), u = linkPago(c, m), q = datosCobro();
     openModal("QR de pago", `<div style="text-align:center"><b>${esc(nombreDe(c))}</b><div class="num" style="font-size:28px;font-weight:800;margin:4px 0 12px">${fmt.money(m)}</div>${qrSvg(u, 230)}<p class="small muted" style="margin-top:12px">Se escanea con la cámara del celular: abre la página con el importe y el alias <b>${esc(q.alias)}</b> para copiar.</p></div>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Volver", "sub-cobro", { tone: "ghost", data: { id: s.id } })}<a class="btn outline" target="_blank" rel="noopener" href="${esc(u)}">Abrir la página</a>${btn("Imprimir", "cobro-qr-imp", { tone: "primary", ic: "print", data: { id: s.id, m } })}</div>` });
   },
   "cobro-qr-imp": (el) => {
@@ -7800,7 +7881,7 @@ const AS_CLIENTE = [
   [null, /\b(?:vence|vencimiento|cuanto (?:pago|sale|cuesta|debo)|mi plan|abono)\b/, () => {
     var _a;
     const s = asSub(), e = subEstado(s);
-    return { m: esFree(s) ? "Tenés el plan FREE: no pagás nada y no vence." : s ? `Tenés el plan ${(_a = planOf(s)) == null ? void 0 : _a.name}, ${fmt.money(subPrice(s))} por mes.${s.vence ? ` ${e.dias < 0 ? "Venció" : "Vence"} el ${fmt.date(s.vence)}, ${enDias(e.dias)}.` : ""}` : "Todavía no hay un plan cargado.", b: [asBt("Ver pagos", "ptab", { id: "pagos" })] };
+    return { m: esFree(s) ? "Tenés el plan FREE: no pagás nada y no vence." : s ? `Tenés el plan ${(_a = planOf(s)) == null ? void 0 : _a.name}, ${precioTxt(s)}.${s.vence ? ` ${e.dias < 0 ? "Venció" : "Vence"} el ${fmt.date(s.vence)}, ${enDias(e.dias)}.` : ""}` : "Todavía no hay un plan cargado.", b: [asBt("Ver pagos", "ptab", { id: "pagos" })] };
   }, "cuándo vence mi plan"],
   [null, /\b(?:planes|cambiar de plan|mejorar (?:mi |el )?plan)\b/, () => ({ m: "Te muestro los planes.", hace: () => A.ptab({ dataset: { id: "plan" } }) }), "qué planes hay"],
   [null, /\b(?:pague|avisar (?:un )?pago|ya pague|transferi)\b/, () => ({ m: "Completá los datos y tocá «Avisar pago».", hace: () => A["portal-pago"]() }), "ya pagué"],

@@ -18,13 +18,13 @@ function enLetras(n) {
 const importeTexto = (n) => { const l = enLetras(n), t = fmt.money(n, !Number.isInteger(n)).replace(/\u00a0/g, " "); return l ? `${t} (${l} ${n === 1 ? "peso argentino" : "pesos argentinos"})` : t; };
 
 const yaPago = (cid) => S.interactions.some((i) => i.clientId === cid && /^Pago registrado/.test(i.subject)) || S.documents.some((d) => d.clientId === cid && d.type === "receipt" && d.status !== "voided");
-const tipoCobro = (s) => ["porvencer", "gracia", "vencida"].includes(subEstado(s).k) || yaPago(s.clientId) ? "mensual" : "alta";
+const tipoCobro = (s) => !yaPago(s.clientId) && s.vence && s.vence === s.startedAt ? "alta" : ["porvencer", "gracia", "vencida"].includes(subEstado(s).k) || yaPago(s.clientId) ? "mensual" : "alta";
 function mensajeCobro(s, tipo, monto) {
   const c = db.get("clients", s.clientId), n = nombreDe(c), q = datosCobro(), e = subEstado(s), firma = [q.titular, vbEmpresa()].filter(Boolean).join(" – ");
   const det = tipo === "alta"
     ? `Te envío el detalle correspondiente a la activación y puesta en marcha de tu sistema en ${vbEmpresa()}:\n\nConcepto: Activación de sistema, mantenimiento y actualizaciones – ${n}.\nDetalle:\n* Entrega e implementación del sistema 100 % BONIFICADA.\n* Alojamiento en la nube, mantenimiento técnico y actualizaciones.`
-    : `Te envío el detalle del abono de tu sistema en ${vbEmpresa()}:\n\nConcepto: Abono mensual, mantenimiento y actualizaciones – ${n}.${s.vence ? `\n${e.dias < 0 ? "Venció" : "Vence"}: ${fmt.date(s.vence)}.` : ""}\nDetalle:\n* Alojamiento en la nube, mantenimiento técnico y actualizaciones.`;
-  return `Hola ${n}, ¿cómo estás?\n${det}\n\nImporte: ${importeTexto(monto)}.\n\nPodés abonar a través de transferencia:\n\nAlias: ${q.alias || ""}${q.billetera ? `\nBilletera digital: ${q.billetera}` : ""}${q.titular ? `\nTitular: ${q.titular}` : ""}\n\nPara copiar el alias o ver el QR, entrá acá:\n${linkPago(c, monto)}\n\nUna vez realizado el pago, por favor enviame el comprobante para dejarlo registrado en el sistema. Quedo a tu disposición ante cualquier duda o consulta.\n\nSaludos cordiales,\n${firma}`;
+    : `Te envío el detalle del abono de tu sistema en ${vbEmpresa()}:\n\nConcepto: Abono ${PER_TXT[mesesDe(s)][0]}, mantenimiento y actualizaciones – ${n}.${s.vence ? `\n${e.dias < 0 ? "Venció" : "Vence"}: ${fmt.date(s.vence)}.` : ""}\nDetalle:\n* Alojamiento en la nube, mantenimiento técnico y actualizaciones.`;
+  return `Hola ${n}, ¿cómo estás?\n${det}\n\nImporte: ${importeTexto(monto)}.\n\n${s.medio === "cash" ? "Quedamos en que abonás en efectivo: avisame qué día te queda cómodo. Si preferís transferir:" : "Podés abonar a través de transferencia:"}\n\nAlias: ${q.alias || ""}${q.billetera ? `\nBilletera digital: ${q.billetera}` : ""}${q.titular ? `\nTitular: ${q.titular}` : ""}\n\nPara copiar el alias o ver el QR, entrá acá:\n${linkPago(c, monto)}\n\nUna vez realizado el pago, por favor enviame el comprobante para dejarlo registrado en el sistema. Quedo a tu disposición ante cualquier duda o consulta.\n\nSaludos cordiales,\n${firma}`;
 }
 
 /* QR propio, sin servicios de afuera */
@@ -89,15 +89,6 @@ async function enviarRecibo(id) {
   toast("Se descargó la imagen del recibo: adjuntala en el chat");
 }
 
-/* Plan FREE: sin precio ni vencimiento en el formulario */
-function subFormFree() {
-  const sel = $("#modal-form [name=planId]"); if (!sel) return;
-  const pinta = () => { const free = db.get("plans", sel.value)?.code === "FREE", v = $("#modal-form [name=vence]"), p = $("#modal-form [name=precio]");
-    v.closest(".field").hidden = p.closest(".field").hidden = free; if (free) p.value = v.value = ""; else if (!v.value) v.value = sumarMeses(todayISO(), 1);
-    $("#sub-nota").textContent = free ? "El plan FREE es gratis para siempre: no lleva precio ni vencimiento." : $("#sub-nota").dataset.t; };
-  sel.addEventListener("change", pinta); if (db.get("plans", sel.value)?.code === "FREE") pinta();
-}
-
 Object.assign(A, {
   "cobro-datos": (el) => { need("billing.manage"); const q = S.settings.cobro || {}, volver = el?.dataset?.id;
     openModal("Datos de cobro", `<p class="small muted mb">Van en los mensajes de cobro, en el enlace de pago y en el portal de tus clientes. Los ve cualquiera que tenga el enlace.</p><div class="fgrid">
@@ -112,16 +103,16 @@ Object.assign(A, {
         if (d.qr?.size) achicar(d.qr, 520, .85).then(comoTexto).then((t) => { if (t.length > 3e5) throw new Error("Esa imagen es muy pesada"); S.settings.cobro = { ...S.settings.cobro, qr: t }; save(); render(); toast("QR cargado"); }).catch((e) => toast(e.message, "err"));
         if (volver) setTimeout(() => A["sub-cobro"]({ dataset: { id: volver } }), 40); return "Datos de cobro guardados"; } }); },
   "sub-cobro": (el) => { need("billing.manage"); const s = db.get("subscriptions", el.dataset.id); if (!s || esFree(s)) return toast("El plan FREE no se cobra", "warn"); if (!datosCobro().alias) { toast("Primero cargá tu alias y titular", "warn"); return A["cobro-datos"]({ dataset: { id: s.id } }); }
-    const c = db.get("clients", s.clientId), t0 = tipoCobro(s), m0 = subPrice(s);
-    openModal(`Cobrar · ${esc(nombreDe(c))}`, `<div class="fgrid">${field("Qué le cobrás", `<select class="in" name="tipo">${opts([["alta", "Activación del sistema"], ["mensual", "Abono mensual"]], t0)}</select>`)}${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="monto" value="${m0 || ""}">`)}
+    const c = db.get("clients", s.clientId), t0 = tipoCobro(s), m0 = cuota(s);
+    openModal(`Cobrar · ${esc(nombreDe(c))}`, `<div class="fgrid">${field("Qué le cobrás", `<select class="in" name="tipo">${opts([["alta", "Activación del sistema"], ["mensual", "Abono " + PER_TXT[mesesDe(s)][0]]], t0)}</select>`)}${field("Importe", `<input class="in num" type="number" min="1" step="0.01" name="monto" value="${m0 || ""}">`)}
       ${field("Mensaje", `<textarea class="in" name="texto" rows="12">${esc(mensajeCobro(s, t0, m0))}</textarea>`, "Podés corregirlo antes de enviarlo. Si cambiás el importe, se arma de nuevo.", "full")}</div>${telWa(c.phone) ? "" : '<p class="small t-warn">Este cliente no tiene teléfono cargado: WhatsApp te va a pedir que elijas el chat.</p>'}`,
       { wide: true, footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Ver QR", "cobro-qr", { data: { id: s.id } })}${btn("Copiar", "cobro-copiar")}${btn(icon("wa") + "Enviar por WhatsApp", "cobro-wa", { tone: "wa", data: { id: s.id } })}</div>` });
     const f = $("#modal-form"), arma = () => { const m = Number(f.monto.value); if (m > 0) f.texto.value = mensajeCobro(s, f.tipo.value, r2(m)); }; f.tipo.onchange = arma; f.monto.oninput = arma; },
   "cobro-wa": (el) => { const f = $("#modal-form"), s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number(f.monto.value), texto = f.texto.value.trim(); if (!(m > 0)) return toast("Poné el importe", "err"); if (!texto) return toast("El mensaje está vacío", "err");
     window.open(waLink(telWa(c.phone), texto), "_blank", "noopener"); 
-    run(() => { need("billing.manage"); db.update("subscriptions", s.id, { avisado: { at: nowISO(), vence: s.vence || null } }, { silent: true }); db.insert("interactions", { clientId: c.id, userId: currentUser().id, kind: "note", subject: `Cobro preparado por WhatsApp · ${fmt.money(r2(m))}`, body: f.tipo.value === "alta" ? "Activación del sistema" : "Abono mensual", at: nowISO() }); closeModal(); }, "Se abrió WhatsApp con el mensaje listo: tocá enviar"); },
+    run(() => { need("billing.manage"); db.update("subscriptions", s.id, { avisado: { at: nowISO(), vence: s.vence || null } }, { silent: true }); db.insert("interactions", { clientId: c.id, userId: currentUser().id, kind: "note", subject: `Cobro preparado por WhatsApp · ${fmt.money(r2(m))}`, body: f.tipo.value === "alta" ? "Activación del sistema" : "Abono " + PER_TXT[mesesDe(s)][0], at: nowISO() }); closeModal(); }, "Se abrió WhatsApp con el mensaje listo: tocá enviar"); },
   "cobro-copiar": async () => { const x = $("#modal-form [name=texto]"); try { await navigator.clipboard.writeText(x.value); toast("Mensaje copiado"); } catch { x.select(); toast("Copialo desde el cuadro", "warn"); } },
-  "cobro-qr": (el) => { const s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number($("#modal-form [name=monto]")?.value) || subPrice(s), u = linkPago(c, m), q = datosCobro();
+  "cobro-qr": (el) => { const s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number($("#modal-form [name=monto]")?.value) || cuota(s), u = linkPago(c, m), q = datosCobro();
     openModal("QR de pago", `<div style="text-align:center"><b>${esc(nombreDe(c))}</b><div class="num" style="font-size:28px;font-weight:800;margin:4px 0 12px">${fmt.money(m)}</div>${qrSvg(u, 230)}<p class="small muted" style="margin-top:12px">Se escanea con la cámara del celular: abre la página con el importe y el alias <b>${esc(q.alias)}</b> para copiar.</p></div>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Volver", "sub-cobro", { tone: "ghost", data: { id: s.id } })}<a class="btn outline" target="_blank" rel="noopener" href="${esc(u)}">Abrir la página</a>${btn("Imprimir", "cobro-qr-imp", { tone: "primary", ic: "print", data: { id: s.id, m } })}</div>` }); },
   "cobro-qr-imp": (el) => { const s = db.get("subscriptions", el.dataset.id), c = db.get("clients", s.clientId), m = Number(el.dataset.m), q = datosCobro();
     vbAbrir("QR de pago · " + nombreDe(c), `<div class="tk"><div class="marca">${VB_LOGO()}<div><b>${esc(vbEmpresa())}</b><span>${VB_WEB}</span></div></div><hr><div class="c"><b>${esc(nombreDe(c))}</b><br><span style="font-size:20px;font-weight:800">${fmt.money(m)}</span><br>${qrSvg(linkPago(c, m), 210)}<br>Escaneá para ver los datos de pago</div><hr><table><tr><td>Alias</td><td class="r"><b>${esc(q.alias)}</b></td></tr>${q.billetera ? `<tr><td>Billetera</td><td class="r">${esc(q.billetera)}</td></tr>` : ""}</table><div class="c">Titular: ${esc(q.titular)}</div></div>`, { ancho: 480, papel: true }); },
