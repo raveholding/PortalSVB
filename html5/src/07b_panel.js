@@ -180,9 +180,19 @@ function leerSistema(f, r = {}) {
 
 /* ───── Acceso de los clientes: el equipo habilita el email y cada uno crea su cuenta ───── */
 const URL_ALTA = "https://vincularbusiness.com.ar/portal/#/crear";
-function invitar(u) {
-  const c = db.get("clients", u.clientId), t = `Hola${u.name && u.name !== nombreDe(c) ? " " + u.name.split(" ")[0] : ""}! Ya podés entrar al portal de Vincular Business de ${nombreDe(c)}: ves el estado de tu sistema, tus pagos y pedís soporte.\n\n1. Entrá a ${URL_ALTA}\n2. Creá tu cuenta con este email: ${u.email}\n3. Confirmá el correo que te llega`;
-  openModal("Invitar a " + esc(u.name), `<p class="muted mb">Mandale este mensaje. La primera vez que entre crea su cuenta con su contraseña o con Google.</p><textarea class="in" id="inv-txt" rows="8" readonly>${esc(t)}</textarea>`, { footer: `<div class="modal-f">${btn("Copiar mensaje", "acc-copiar")}${telWa(c.phone) ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(waLink(telWa(c.phone), t))}">${icon("wa")}Enviar por WhatsApp</a>` : ""}</div>` });
+const textoInv = (u) => { const n = nombreDe(db.get("clients", u.clientId)); return `Hola${u.name && u.name !== n ? " " + u.name.split(" ")[0] : ""}! Ya podés entrar al portal de Vincular Business de ${n}: ves el estado de tu sistema, tus pagos y pedís soporte.\n\n1. Entrá a ${URL_ALTA}\n2. Creá tu cuenta con este email: ${u.email}\n3. Confirmá el correo que te llega`; };
+const telInv = (v) => { const x = String(v || "").trim(); if (!x) return ""; const n = telWa(x); if (n.length < 12 || n.length > 14) throw new Error("Revisá el WhatsApp: va con el código de área, por ejemplo 387 555 1234"); return n; };
+/* Abre WhatsApp con el mensaje listo. Sin número, WhatsApp deja elegir el contacto. El envío lo toca siempre una persona. */
+function invitarWa(u, tel, texto) {
+  window.open(waLink(tel, texto), "_blank", "noopener"); const c = db.get("clients", u.clientId);
+  if (tel && !telWa(c.phone) && can("crm.write")) db.update("clients", c.id, { phone: tel });
+  db.insert("interactions", { clientId: c.id, userId: currentUser().id, kind: "note", subject: "Invitación al portal por WhatsApp", body: u.email, at: nowISO() });
+}
+function invitar(u, abierto = false) {
+  const c = db.get("clients", u.clientId);
+  openModal("Invitar a " + esc(u.name), `<p class="muted mb">${abierto ? "Se abrió WhatsApp con el mensaje listo: tocá enviar. Si no se abrió, mandalo desde acá." : "Mandale este mensaje. La primera vez que entre crea su cuenta con su contraseña o con Google."}</p>
+    ${field("WhatsApp", `<input class="in" name="phone" type="tel" placeholder="387 555 1234" value="${esc(u.phone || c.phone)}">`, "Si lo dejás vacío, elegís el contacto en WhatsApp.")}${field("Mensaje", `<textarea class="in" id="inv-txt" rows="8">${esc(textoInv(u))}</textarea>`)}`,
+    { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Copiar", "acc-copiar")}${btn(icon("mail") + "Correo", "acc-correo", { data: { id: u.id } })}${btn(icon("wa") + "Enviar por WhatsApp", "acc-wa", { tone: "wa", data: { id: u.id } })}</div>` });
 }
 
 /* ───── Acciones ───── */
@@ -228,9 +238,15 @@ function planVivo(s, cid) {
   f.addEventListener("change", pinta); f.addEventListener("input", (ev) => { if (/number|date/.test(ev.target.type)) pinta(ev); }); pinta();
 }
 Object.assign(A, {
-  "acc-nuevo": (el) => { const c = db.get("clients", el.dataset.cid); openModal("Invitar al portal", `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(nombreDe(c))}">`)}${field("Email *", `<input class="in" name="email" type="email" value="${esc(c.email)}">`, "Con este email crea su cuenta.")}
-    ${field("Qué puede hacer", `<select class="in" name="role">${opts([["client_admin", "Administrador: también pide cambios de plan"], ["client_user", "Usuario: ve y pide soporte"]])}</select>`, "", "full")}</div>`, { submitLabel: "Habilitar e invitar", submit: (f) => { const d = formData(f); const u = saveUser({ name: d.name.trim(), email: d.email.trim().toLowerCase(), role: d.role, clientId: c.id, active: true }); setTimeout(() => invitar(u), 60); return "Acceso habilitado"; } }); },
+  "acc-nuevo": (el) => { const c = db.get("clients", el.dataset.cid), op = (v, a, b, on) => `<label class="op ancho"><input type="radio" name="role" value="${v}" ${on ? "checked" : ""}><span><b>${a}</b><small>${b}</small></span></label>`;
+    openModal("Invitar al portal", `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(nombreDe(c))}">`)}${field("WhatsApp", `<input class="in" name="phone" type="tel" placeholder="387 555 1234" value="${esc(c.phone)}">`, "La invitación le llega por acá.")}${field("Email *", `<input class="in" name="email" type="email" value="${esc(c.email)}">`, "Con este email crea su cuenta.", "full")}</div>
+    <fieldset class="ops"><legend>Qué puede hacer</legend>${op("client_admin", "Administrador", "Ve todo, pide soporte y cambios de plan", true)}${op("client_user", "Usuario", "Ve el sistema y pide soporte")}</fieldset>`,
+      { submitLabel: "Invitar", submit: (f) => { const d = formData(f), tel = telInv(d.phone); const u = saveUser({ name: d.name.trim(), email: d.email.trim().toLowerCase(), role: d.role, clientId: c.id, active: true, phone: tel || null }); if (tel) invitarWa(u, tel, textoInv(u)); setTimeout(() => invitar(u, !!tel), 60); return "Acceso habilitado"; } });
+    const f = $("#modal-form"), b = f.querySelector("[type=submit]"), pinta = () => { const si = !!f.elements.phone.value.trim(); b.innerHTML = si ? icon("wa") + "Invitar por WhatsApp" : "Habilitar acceso"; }; f.elements.phone.addEventListener("input", pinta); pinta(); },
   "acc-invitar": (el) => invitar(db.get("users", el.dataset.id)),
+  "acc-wa": (el) => { const f = $("#modal-form"), txt = $("#inv-txt").value.trim(); if (!txt) return toast("El mensaje está vacío", "err"); let tel; try { tel = telInv(f.elements.phone.value); } catch (e) { return toast(e.message, "err"); }
+    run(() => { need("settings.manage"); const u = db.get("users", el.dataset.id); if (tel && tel !== u.phone) db.update("users", u.id, { phone: tel }); invitarWa(u, tel, txt); closeModal(); render(); }, "Se abrió WhatsApp con el mensaje listo: tocá enviar"); },
+  "acc-correo": (el) => { const u = db.get("users", el.dataset.id); window.open(`mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent("Tu acceso al portal de Vincular Business")}&body=${encodeURIComponent($("#inv-txt").value.replace(/\n/g, "\r\n"))}`, "_self"); },
   "acc-copiar": async () => { const x = $("#inv-txt"); try { await navigator.clipboard.writeText(x.value); toast("Mensaje copiado"); } catch { x.select(); toast("Copialo desde el cuadro", "warn"); } },
   "acc-reiniciar": async (el) => { const u = db.get("users", el.dataset.id); need("settings.manage"); if (!(await ask(`Si ${u.email} ya tenía cuenta, le llega un correo para elegir una contraseña nueva. Si todavía no la creó, la crea al entrar.`, { title: "Reiniciar acceso", ok: "Reiniciar" }))) return;
     if (Cloud.on) await CloudAuth.reset(u.email).catch((e) => { if (!/No existe/.test(e.message)) throw e; }); db.update("users", u.id, { entro: null, active: true, pinHash: null }); render(); invitar(db.get("users", u.id)); },
