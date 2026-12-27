@@ -534,6 +534,10 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 @media (max-width:560px){.ops{grid-template-columns:repeat(2,minmax(0,1fr))}.op.ancho{grid-column:1/-1}}
 .pal-box li{min-height:44px}.pal-box li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pal-box li span{white-space:nowrap;padding-left:8px}.pal-box li svg{flex:none}
 @media (max-width:860px){.pal{padding-top:14px}.pal-box ul{max-height:calc(100dvh - 110px)}.pal-box input{font-size:16px}}
+/* editar, borrar y deshacer */
+td.right>.btn{vertical-align:middle}.bfila{padding:0;width:36px;min-width:36px;justify-content:center;border:1px solid var(--line);background:var(--ink-850);color:var(--fg)}.bfila svg{width:16px;height:16px}.bfila.del:hover,.bfila.del:focus-visible{color:var(--crit);border-color:var(--crit)}
+.toast.con-boton{pointer-events:auto;display:flex;align-items:center;gap:14px}.toast.con-boton button{border:0;background:transparent;color:#FFA552;font:inherit;font-weight:700;cursor:pointer;min-height:32px;padding:0 4px;white-space:nowrap}
+@media (max-width:860px){.bfila{width:44px;min-width:44px;min-height:44px}}
 </style>
 </head>
 <body>
@@ -4875,7 +4879,7 @@ function viewClientes() {
   const F = { activos: ["Activos", (c) => c.status === "active"], atencion: ["Para atender", (c, h) => c.status === "active" && h.nivel > 0], pers: ["Personalizados", (c) => c.tipoSistema === "personalizado"], leads: ["Prospectos", (c) => c.status === "lead"], todos: ["Todos", () => true] };
   const filas = S.clients.map((c) => ({ c, h: salud(c.id) }));
   const L = f === "free" ? [] : filas.map((x) => __spreadProps(__spreadValues({}, x), { fuera: !F[f][1](x.c, x.h) })).sort((a, b) => a.fuera - b.fuera || b.h.nivel - a.h.nivel || nombreDe(a.c).localeCompare(nombreDe(b.c)));
-  return ph("Clientes", "Clientes Vincular Business", "El estado de cada cliente: su sistema, su plan y lo que necesita.", can("crm.write") ? btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "") + `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>${k === "activos" && verFree ? `<button data-act="cli-filtro" data-id="free" class="${f === "free" ? "on" : ""}">Usan el FREE ${usanFree().length}</button>` : ""}`).join("")}</div></div>` + (f === "free" ? viewFree() : `
+  return ph("Clientes", "Clientes Vincular Business", "El estado de cada cliente: su sistema, su plan y lo que necesita.", can("crm.write") ? btnPapelera() + btn("Nuevo cliente", "client-new", { tone: "primary", ic: "plus" }) : "") + `<div class="row wrap mb between"><div class="tabs">${Object.entries(F).map(([k, [l, fn]]) => `<button data-act="cli-filtro" data-id="${k}" class="${k === f ? "on" : ""}">${l} ${filas.filter((x) => fn(x.c, x.h)).length}</button>${k === "activos" && verFree ? `<button data-act="cli-filtro" data-id="free" class="${f === "free" ? "on" : ""}">Usan el FREE ${usanFree().length}</button>` : ""}`).join("")}</div></div>` + (f === "free" ? viewFree() : `
   <div class="card"><div class="vbt-bar"><input class="in" data-filtra="#cli-tabla tbody tr" type="search" autocomplete="off" placeholder="Buscar en todos los clientes" aria-label="Buscar clientes"></div><div class="tw"><table id="cli-tabla"><thead><tr><th>Cliente</th><th>Sistema</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
   ${L.map(({ c, h, fuera }) => {
     var _a2, _b;
@@ -4886,7 +4890,7 @@ function viewClientes() {
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
       <td data-l="Plan">${s ? `<span class="t">${esc((_b = planOf(s)) == null ? void 0 : _b.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td>
-      <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}</td></tr>`;
+      <td class="right nowrap">${waBtn(c, s)} ${btn("Ficha", "client-open", { sm: true, data: { id: c.id } })}${can("crm.write") ? " " + btnFila("edit", "client-edit", c.id, nombreDe(c)) + (c.propio ? "" : " " + btnFila("del", "client-del", c.id, nombreDe(c))) : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="5" class="empty">No hay clientes en este filtro</td></tr>`}</tbody></table></div></div>`);
 }
 function viewCliente() {
@@ -4911,7 +4915,7 @@ function viewCliente() {
         <div class="datos"><div><span>Paga</span>${precioTxt(s)}${mesesDe(s) > 1 && !esFree(s) ? ` (${fmt.money(subPrice(s))} por mes)` : ""}</div>${s.medio && !esFree(s) ? `<div><span>Cómo paga</span>${METHODS[s.medio]}</div>` : ""}${modulosTxt(s) ? `<div><span>Módulos</span>${esc(modulosTxt(s))}</div>` : ""}<div><span>Vence</span>${esFree(s) ? "No vence" : s.vence ? `${fmt.date(s.vence)} (${enDias(e.dias)})` : "Sin cargar"}</div></div>
         ${pi ? `<div class="notice">Avisó un pago ${fmt.rel(pi.at)}: ${esc(pi.description)}</div>` : ""}
         ${bill ? `<div class="row wrap">${esFree(s) ? "" : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { tone: "primary", sm: true, data: { id: s.id } }) + (s.status === "suspended" ? "" : btn(icon("wa") + "Cobrar", "sub-cobro", { tone: "wa", sm: true, data: { id: s.id } }))}${btn(esFree(s) ? "Cambiar de plan" : "Editar plan", "sub-editar", { sm: true, data: { id: s.id } })}${s.status === "suspended" ? btn("Reactivar", "sub-susp", { sm: true, tone: "success", data: { id: s.id } }) : btn("Suspender", "sub-susp", { sm: true, tone: "ghost", data: { id: s.id } })}${btn("Baja", "cm-cancel", { sm: true, tone: "ghost", data: { id: s.id } })}</div>` : ""}` : c.propio ? '<p class="muted">Es un sistema propio: no tiene plan ni vencimiento.</p>' : `<p class="muted mb">No tiene un plan cargado.</p>${bill ? btn("Cargar plan", "sub-alta", { tone: "primary", sm: true, data: { id } }) : ""}`}</div>`)}
-    ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
+    ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) + btnFila("edit", "acc-editar", u.id, u.email) + btnFila("del", "acc-del", u.id, u.email) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc([c.systemName, c.tipoSistema === "personalizado" ? "Personalizado" : ""].filter(Boolean).join(" · ")))}${dato("Sus datos", BASES[c.base])}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
     ${docs.length ? card("Comprobantes", `<ul class="list">${docs.map((d) => `<li class="row small"><span class="grow">${docLabel(d)}<div class="xs subtle">${fmt.date(d.issuedAt)}</div></span><b>${fmt.money(d.total)}</b>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`).join("")}</ul>`) : ""}
@@ -4947,7 +4951,7 @@ function viewCobros() {
     return `<tr>
     <td><a class="t" href="#/cliente?id=${c.id}">${esc(nombreDe(c))}</a>${pi ? `<div class="s t-warn">Avisó un pago ${fmt.rel(pi.at)}</div>` : ""}</td><td data-l="Plan">${s ? `<span class="t">${esc((_a = planOf(s)) == null ? void 0 : _a.name)}</span><div class="s">${precioTxt(s)}</div>` : '<span class="subtle">Sin plan</span>'}</td>
     <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td><td data-l="Estado">${mapPill(SUB_EST, e.k)}${avisadoTxt(s)}</td>
-    <td class="right nowrap">${bill && s && !esFree(s) && s.status !== "suspended" ? btn(icon("wa") + "Cobrar", "sub-cobro", { sm: true, tone: "wa", data: { id: s.id } }) : ["porvencer", "gracia", "vencida", "suspendida"].includes(e.k) ? waBtn(c, s, "Avisar") : ""} ${bill ? !s ? btn("Cargar plan", "sub-alta", { sm: true, data: { id: c.id } }) : esFree(s) ? btn("Cambiar de plan", "sub-editar", { sm: true, data: { id: s.id } }) : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { sm: true, tone: pi ? "primary" : "outline", data: { id: s.id } }) : ""}</td></tr>`;
+    <td class="right nowrap">${bill && s && !esFree(s) && s.status !== "suspended" ? btn(icon("wa") + "Cobrar", "sub-cobro", { sm: true, tone: "wa", data: { id: s.id } }) : ["porvencer", "gracia", "vencida", "suspendida"].includes(e.k) ? waBtn(c, s, "Avisar") : ""} ${bill ? (!s ? btn("Cargar plan", "sub-alta", { sm: true, data: { id: c.id } }) : esFree(s) ? btn("Cambiar de plan", "sub-editar", { sm: true, data: { id: s.id } }) : btn(pi ? "Confirmar pago" : "Registrar pago", "sub-pago", { sm: true, tone: pi ? "primary" : "outline", data: { id: s.id } })) + (s ? " " + btnFila("edit", "sub-editar", s.id, "el plan de " + nombreDe(c)) + " " + btnFila("del", "sub-del", s.id, "el plan de " + nombreDe(c)) : "") : ""}</td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">Todavía no hay clientes activos</td></tr>'}</tbody></table></div></div>`;
 }
 function viewMonitor() {
@@ -4966,7 +4970,7 @@ function viewMonitor() {
     const i = info(peor), v = R.map(info).find((x) => x.version) || R.map(info).find((x) => x.actualizado) || {}, varios = R.length > 1, up = R.map((r) => info(r).up).filter((x) => x != null), web = R.find(isHttpRes);
     return `<tr ${fuera ? "data-fuera hidden" : ""} data-busca="${esc(R.map((r) => r.endpoint).join(" "))}" class="${R.some((r) => r.id === (sel == null ? void 0 : sel.id)) ? "sel" : ""}"><td><a class="t" href="#/monitor?r=${peor.id}">${esc(nombre)}</a><div class="s" style="white-space:normal;max-width:170px">${esc(R.map(sisTipo).join(" · "))}</div></td>
     <td data-l="Estado">${mapPill(HEALTH, i.status)}<div class="s">${varios && i.status !== "operational" ? esc(sisTipo(peor)) + " · " : i.lat != null ? i.lat + " ms · " : ""}${fmt.rel(i.last)}</div></td><td data-l="Versión">${v.version ? `<span class="t">V${esc(v.version)}</span>` : '<span class="subtle">—</span>'}<div class="s">${v.actualizado ? fmt.rel(v.actualizado) : ""}</div></td>
-    <td data-l="30 días" class="num">${pct(up.length ? Math.min(...up) : null)}</td><td class="right nowrap">${web ? `<a class="btn sm ghost" href="${esc(web.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(nombre)}">${icon("eye")}</a>` : ""}${varios ? btn("Ver", "sis-ver", { sm: true, data: { id: R[0].clientId } }) : manage ? btn("Editar", "res-edit", { sm: true, data: { id: peor.id } }) : ""}</td></tr>`;
+    <td data-l="30 días" class="num">${pct(up.length ? Math.min(...up) : null)}</td><td class="right nowrap">${web ? `<a class="btn sm ghost" href="${esc(web.endpoint)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(nombre)}">${icon("eye")}</a>` : ""}${varios ? btn("Ver", "sis-ver", { sm: true, data: { id: R[0].clientId } }) : manage ? btnFila("edit", "res-edit", peor.id, nombre) + " " + btnFila("del", "res-del", peor.id, nombre) : ""}</td></tr>`;
   }).join("") || '<tr><td colspan="5" class="empty">No hay sistemas en este grupo</td></tr>'}</tbody></table></div></div>
   <div class="grid" style="align-content:start">
     ${sel ? card(esc(sisNombre(sel)), `<div class="card-b"><p class="small muted" style="margin:0 0 8px">${esc(sisTipo(sel))}</p><div class="row between"><span>${mapPill(HEALTH, si.status)}</span><span class="xs subtle">${si.siempre ? "Vigilado 24/7" : "Se revisa sólo con el portal abierto"}</span></div>${si.error ? `<p class="small t-crit" style="margin-top:8px">${esc(si.error)}</p>` : ""}${tira30(si)}<canvas id="chart" class="chart" style="height:170px;margin-top:14px"></canvas><div class="xs subtle">Tiempo de respuesta en milisegundos</div>${manage ? `<div class="row wrap" style="margin-top:12px">${btn(sel.status === "maintenance" ? "Terminar mantenimiento" : "Poner en mantenimiento", "res-maint", { sm: true, data: { id: sel.id } })}</div>` : ""}</div>`) : ""}
@@ -5297,7 +5301,7 @@ Object.assign(A, {
     const R = (sisPorCliente(S.resources.filter((r) => r.active && r.clientId === el.dataset.id))[0] || { R: [] }).R;
     openModal(`Sistemas de ${esc(clientName(el.dataset.id))}`, `<ul class="list">${R.map((r) => {
       const i = info(r);
-      return `<li><div class="row between wrap"><span class="grow"><b>${esc(sisTipo(r))}</b><div class="xs subtle">${i.version ? "V" + esc(i.version) + " · " : ""}revisado ${fmt.rel(i.last)} · ${pct(i.up)} en 30 días</div></span>${mapPill(HEALTH, i.status)}</div><div class="row wrap" style="margin-top:8px">${isHttpRes(r) ? `<a class="btn sm" href="${esc(r.endpoint)}" target="_blank" rel="noopener">Abrir</a>` : ""}${can("monitor.manage") ? btn("Editar", "res-edit", { sm: true, data: { id: r.id } }) : ""}</div></li>`;
+      return `<li><div class="row between wrap"><span class="grow"><b>${esc(sisTipo(r))}</b><div class="xs subtle">${i.version ? "V" + esc(i.version) + " · " : ""}revisado ${fmt.rel(i.last)} · ${pct(i.up)} en 30 días</div></span>${mapPill(HEALTH, i.status)}</div><div class="row wrap" style="margin-top:8px">${isHttpRes(r) ? `<a class="btn sm" href="${esc(r.endpoint)}" target="_blank" rel="noopener">Abrir</a>` : ""}${can("monitor.manage") ? btnFila("edit", "res-edit", r.id, sisTipo(r)) + btnFila("del", "res-del", r.id, sisTipo(r)) : ""}</div></li>`;
     }).join("")}</ul>`, { footer: `<div class="modal-f">${btn("Cerrar", "modal-close", { tone: "ghost" })}</div>` });
   },
   "sis-importar": () => {
@@ -5336,21 +5340,212 @@ Object.assign(A, {
       return "Cambios guardados";
     }, footer: `<div class="modal-f">${btn("Quitar del portal", "res-del", { tone: "ghost", data: { id: r.id } })}<span class="grow"></span><button class="btn primary" type="submit">Guardar</button></div>` });
     sistemaVivo(r);
-  },
-  "res-del": async (el) => {
-    const id = el.dataset.id;
-    if (!await ask("Deja de figurar en el portal y de revisarse. El sistema en sí no se toca.", { title: "Quitar sistema", ok: "Quitar", danger: true })) return;
-    run(() => {
-      need("monitor.manage");
-      resolveAlerts("hb:" + id);
-      db.update("resources", id, { active: false });
-      closeModal();
-    }, "Sistema quitado");
   }
 });
 document.addEventListener("input", (ev) => {
   var _a;
   if ((_a = ev.target.dataset) == null ? void 0 : _a.filtra) filtrarLista(ev.target);
+});
+</script>
+
+<script>
+var __defProp = Object.defineProperty;
+var __defProps = Object.defineProperties;
+var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __propIsEnum = Object.prototype.propertyIsEnumerable;
+var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+var __spreadValues = (a, b) => {
+  for (var prop in b || (b = {}))
+    if (__hasOwnProp.call(b, prop))
+      __defNormalProp(a, prop, b[prop]);
+  if (__getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(b)) {
+      if (__propIsEnum.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    }
+  return a;
+};
+var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __objRest = (source, exclude) => {
+  var target = {};
+  for (var prop in source)
+    if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+      target[prop] = source[prop];
+  if (source != null && __getOwnPropSymbols)
+    for (var prop of __getOwnPropSymbols(source)) {
+      if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+        target[prop] = source[prop];
+    }
+  return target;
+};
+const BI = { edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', del: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/>', undo: '<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/>' };
+const bi = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BI[k]}</svg>`;
+const btnFila = (k, act, id, que) => `<button type="button" class="btn sm bfila ${k}" data-act="${act}" data-id="${esc(id)}" title="${k === "edit" ? "Editar" : "Borrar"}" aria-label="${k === "edit" ? "Editar" : "Borrar"} ${esc(que)}">${bi(k)}</button>`;
+const papelera = () => (S.clientPrivate || []).filter((x) => x.papelera).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const btnPapelera = () => papelera().length ? btn(bi("undo") + `Papelera ${papelera().length}`, "papelera") : "";
+function aPapelera(titulo, { filas = [], cambios = [], extra = {} }) {
+  const F = filas.map(([c, id]) => [c, structuredClone(db.get(c, id))]).filter((x) => x[1]), C = cambios.map(([c, id, n]) => {
+    const r = db.get(c, id);
+    return [c, id, Object.fromEntries(Object.keys(n).map((k) => {
+      var _a;
+      return [k, (_a = r[k]) != null ? _a : null];
+    }))];
+  });
+  const p = db.insert("clientPrivate", { id: "papelera-" + uid(), papelera: true, titulo, by: currentUser().id, datos: JSON.stringify(__spreadValues({ F, C }, extra)) }, { silent: true });
+  for (const [c, r] of F) {
+    if (c === "resources") resolveAlerts("hb:" + r.id);
+    db.remove(c, r.id);
+  }
+  for (const [c, id, n] of cambios) {
+    if (c === "resources") resolveAlerts("hb:" + id);
+    db.update(c, id, n);
+  }
+  return p;
+}
+async function deshacer(id) {
+  const p = db.get("clientPrivate", id);
+  if (!(p == null ? void 0 : p.papelera)) throw new Error("Eso ya se deshizo");
+  const d = JSON.parse(p.datos);
+  for (const [c] of [...d.F, ...d.C]) need({ resources: "monitor.manage", subscriptions: "billing.manage", users: "settings.manage" }[c] || "crm.write");
+  if (d.C.some(([c, i]) => !db.get(c, i))) throw new Error("Primero deshacé el borrado del cliente");
+  const s = d.C.find(([c, , a]) => c === "subscriptions" && a.status !== "canceled");
+  if (s && activeSub(db.get("subscriptions", s[1]).clientId)) throw new Error("Ese cliente ya tiene otro plan cargado");
+  for (const [c, r] of d.F) if (c === "users" && S.users.some((u) => u.email.toLowerCase() === r.email.toLowerCase())) throw new Error(`${r.email} ya tiene acceso`);
+  if (d.free) {
+    need("inbox.manage");
+    await freeVuelve(d.free);
+  }
+  for (const [c, r] of d.F) if (!db.get(c, r.id)) {
+    const n = db.insert(c, r);
+    if (!("createdAt" in r)) delete n.createdAt;
+  }
+  for (const [c, i, a] of d.C) db.update(c, i, a);
+  S.clientPrivate = S.clientPrivate.filter((x) => x.id !== id);
+  save();
+  if (d.F.concat(d.C).some(([c]) => c === "resources")) setTimeout(startMonitor, 50);
+}
+function avisoDeshacer(msg, p) {
+  $$(".toast.con-boton").forEach((x) => x.remove());
+  const el = document.createElement("div");
+  el.className = "toast ok con-boton";
+  el.setAttribute("role", "status");
+  el.innerHTML = `<span>${esc(msg)}</span><button type="button" data-act="deshacer" data-id="${esc(p.id)}">Deshacer</button>`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), 9e3);
+}
+function borrarCliente(id) {
+  need("crm.write");
+  const c = db.get("clients", id), n = nombreDe(c);
+  if (c.propio) throw new Error("Es un sistema propio: editalo en lugar de borrarlo");
+  if (S.documents.some((d) => d.clientId === id) || S.contracts.some((x) => x.clientId === id)) {
+    if (c.status === "churned") throw new Error(`${n} ya está de baja. Tiene recibos o contratos, así que no se borra`);
+    return [aPapelera(`${n} (pasado a Baja)`, { cambios: [["clients", id, { status: "churned" }]] }), `${n} pasó a Baja: conserva sus recibos`];
+  }
+  const de = (t) => (S[t] || []).filter((x) => x.clientId === id).map((x) => [t, x.id]), tk = de("tickets"), U = de("users");
+  if (U.length) need("settings.manage");
+  const filas = [["clients", id], ["clientPrivate", id], ...de("subscriptions"), ...de("resources"), ...U, ...de("interactions"), ...tk, ...(S.ticketMessages || []).filter((m) => tk.some((t) => t[1] === m.ticketId)).map((m) => ["ticketMessages", m.id])];
+  return [aPapelera(n, { filas }), `${n} se borró`];
+}
+async function freeBorra(id) {
+  need("inbox.manage");
+  const c = INBOX.list.find((x) => x.id === id && x.topic === "free");
+  if (!c) throw new Error("No se encontró ese contacto");
+  const { fs } = Cloud.fb;
+  await fs.deleteDoc(fs.doc(Cloud.db, "svb_inbox", id));
+  INBOX.list = INBOX.list.filter((x) => x.id !== id);
+  return aPapelera(`${c.business || c.name} (usaba el FREE)`, { extra: { free: c } });
+}
+async function freeVuelve(c) {
+  const { fs } = Cloud.fb, _a = c, { id } = _a, d = __objRest(_a, ["id"]), ref = fs.doc(Cloud.db, "svb_inbox", id), base = Object.fromEntries(["name", "phone", "email", "business", "topic", "channel", "createdAt", "updatedAt", "lastFrom", "unreadStaff", "unreadVisitor"].filter((k) => d[k] !== void 0).map((k) => [k, d[k]]));
+  await fs.setDoc(ref, __spreadProps(__spreadValues({}, base), { status: "new", messages: d.messages.slice(0, 1) }));
+  await fs.updateDoc(ref, d);
+  if (!INBOX.list.some((x) => x.id === id)) INBOX.list.push(c);
+}
+const borrar = async (titulo, texto, fn, ok = "Borrar") => {
+  if (!await ask(texto, { title: titulo, ok, danger: true })) return;
+  try {
+    const [p, m] = await fn();
+    closeModal();
+    if (route() === "cliente" && !db.get("clients", routeParam("id"))) location.hash = "#/clientes";
+    render();
+    avisoDeshacer(m, p);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+};
+Object.assign(A, {
+  papelera: () => openModal("Papelera", `<p class="small muted mb">Lo que borraste, con todo lo que tenía. Se guarda hasta que lo deshagas.</p><ul class="list">${papelera().map((p) => `<li class="row"><span class="grow"><b class="small">${esc(p.titulo)}</b><div class="xs subtle">${fmt.rel(p.createdAt)} · ${esc(userName(p.by))}</div></span>${btn(bi("undo") + "Deshacer", "deshacer", { sm: true, data: { id: p.id } })}</li>`).join("") || '<li class="empty">Está vacía</li>'}</ul>`),
+  deshacer: async (el) => {
+    el.disabled = true;
+    try {
+      await deshacer(el.dataset.id);
+      $$(".toast.con-boton").forEach((x) => x.remove());
+      closeModal();
+      render();
+      toast("Listo: volvió como estaba");
+    } catch (e) {
+      el.disabled = false;
+      toast(e.message, "err");
+    }
+  },
+  "client-del": (el) => {
+    const c = db.get("clients", el.dataset.id), rec = S.documents.some((d) => d.clientId === c.id) || S.contracts.some((x) => x.clientId === c.id);
+    borrar(rec ? "Dar de baja" : "Borrar cliente", rec ? `${nombreDe(c)} tiene recibos o contratos, así que no se borra: pasa a «Baja» y conserva su historia.` : `Se quita ${nombreDe(c)} con su plan, sus accesos y sus sistemas en el portal. Su sistema sigue funcionando. Lo podés deshacer.`, () => borrarCliente(c.id), rec ? "Dar de baja" : "Borrar");
+  },
+  "res-del": (el) => {
+    const r = db.get("resources", el.dataset.id);
+    borrar("Borrar sistema", "Deja de figurar en el portal y de revisarse. El sistema en sí no se toca. Lo podés deshacer.", () => {
+      need("monitor.manage");
+      return [aPapelera(`Sistema · ${sisNombre(r)}`, { cambios: [["resources", r.id, { active: false }]] }), "Sistema borrado del portal"];
+    });
+  },
+  "sub-del": (el) => {
+    const s = db.get("subscriptions", el.dataset.id), n = clientName(s.clientId);
+    borrar("Borrar plan", `${n} queda sin plan ni vencimiento. Los recibos no se tocan. Lo podés deshacer.`, () => {
+      need("billing.manage");
+      return [aPapelera(`Plan de ${n}`, { cambios: [["subscriptions", s.id, { status: "canceled" }]] }), "Plan borrado"];
+    });
+  },
+  "acc-del": (el) => {
+    const u = db.get("users", el.dataset.id);
+    borrar("Borrar acceso", `${u.email} deja de poder entrar al portal. Lo podés deshacer.`, () => {
+      need("settings.manage");
+      if (!u.clientId) throw new Error("El equipo se administra desde Ajustes");
+      return [aPapelera(`Acceso de ${u.email}`, { filas: [["users", u.id]] }), "Acceso borrado"];
+    });
+  },
+  "acc-editar": (el) => {
+    const u = db.get("users", el.dataset.id);
+    openModal("Editar acceso", `<div class="fgrid">${field("Nombre *", `<input class="in" name="name" value="${esc(u.name)}">`)}${field("Email *", `<input class="in" name="email" type="email" value="${esc(u.email)}">`, "Si lo cambiás, crea su cuenta con el nuevo.")}${field("Qué puede hacer", `<select class="in" name="role">${opts([["client_admin", "Administrador"], ["client_user", "Usuario"]], u.role)}</select>`, "El administrador también pide cambios de plan.", "full")}</div>`, { submit: (f) => {
+      const d = formData(f), email = d.email.trim().toLowerCase();
+      saveUser(__spreadValues({ name: d.name.trim(), email, role: d.role, clientId: u.clientId }, email !== u.email ? { entro: null } : {}), u.id);
+      return "Acceso actualizado";
+    } });
+  },
+  "free-del": (el) => {
+    const c = INBOX.list.find((x) => x.id === el.dataset.id);
+    borrar("Borrar contacto", `Se quita a ${c.business || c.name} de los que usan el FREE. Su punto de venta sigue andando en su equipo. Lo podés deshacer.`, async () => [await freeBorra(c.id), "Contacto borrado"]);
+  },
+  "free-edit": (el) => {
+    const c = INBOX.list.find((x) => x.id === el.dataset.id);
+    openModal("Editar contacto", `<div class="fgrid">${field("Negocio", `<input class="in" name="business" value="${esc(c.business)}">`)}${field("Rubro", `<input class="in" name="rubro" value="${esc(rubroFree(c))}">`)}${field("Nombre *", `<input class="in" name="name" value="${esc(c.name)}">`)}${field("WhatsApp", `<input class="in" name="phone" type="tel" value="${esc(c.phone)}">`)}</div>`, { submit: (f) => {
+      need("inbox.manage");
+      const d = formData(f), n = d.name.trim();
+      if (n.length < 2) throw new Error("Poné el nombre");
+      const M = structuredClone(c.messages || []);
+      if (M[0]) {
+        const r = `Rubro: ${d.rubro.trim() || "—"}`;
+        M[0].body = /^Rubro: .*$/m.test(M[0].body) ? M[0].body.replace(/^Rubro: .*$/m, () => r) : `${M[0].body}
+${r}`;
+      }
+      const x = { name: n, business: d.business.trim(), phone: d.phone.trim(), messages: M }, { fs } = Cloud.fb;
+      Object.assign(c, x);
+      fs.updateDoc(fs.doc(Cloud.db, "svb_inbox", c.id), x).catch((e) => toast("No se guardó: " + e.message, "err"));
+      return "Contacto actualizado";
+    } });
+  }
 });
 </script>
 <script>
@@ -5747,7 +5942,7 @@ function viewFree() {
   ${L.map((c) => {
     const k = clienteFree(c);
     return `<tr><td><b>${esc(c.business || c.name)}</b><div class="s">${esc(rubroFree(c) || "Rubro sin cargar")}</div></td><td data-l="Contacto"><span class="t">${esc(c.name)}</span><div class="s">${esc(c.phone)}</div></td><td data-l="Empezó">${fmt.date(new Date(c.createdAt).toISOString().slice(0, 10))}</td>
-    <td class="right nowrap"><a class="btn sm outline" target="_blank" rel="noopener" href="${waLink(telWaFree(c.phone), `Hola ${c.name}, soy de Vincular Business. Vi que empezaste a usar el Punto de venta FREE${c.business ? " en " + c.business : ""}. ¿Cómo te está yendo? Cualquier duda, te ayudo por acá.`)}">${icon("wa")} WhatsApp</a> ${k ? btn("Ficha", "client-open", { sm: true, data: { id: k.id } }) : can("crm.write") ? btn("Sumar como cliente", "free-cliente", { sm: true, tone: "primary", data: { id: c.id } }) : ""}</td></tr>`;
+    <td class="right nowrap"><a class="btn sm outline" target="_blank" rel="noopener" href="${waLink(telWaFree(c.phone), `Hola ${c.name}, soy de Vincular Business. Vi que empezaste a usar el Punto de venta FREE${c.business ? " en " + c.business : ""}. ¿Cómo te está yendo? Cualquier duda, te ayudo por acá.`)}">${icon("wa")} WhatsApp</a> ${k ? btn("Ficha", "client-open", { sm: true, data: { id: k.id } }) : can("crm.write") ? btn("Sumar como cliente", "free-cliente", { sm: true, tone: "primary", data: { id: c.id } }) : ""} ${btnFila("edit", "free-edit", c.id, c.business || c.name)} ${btnFila("del", "free-del", c.id, c.business || c.name)}</td></tr>`;
   }).join("")}</tbody></table></div></div>`;
 }
 function sumarFree(id) {
@@ -6893,7 +7088,7 @@ function viewRecibos() {
   const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), mes = L.filter((d) => d.status !== "voided" && d.issuedAt.slice(0, 7) === monthKey());
   const medio = (d) => [...new Set(S.movements.filter((m) => m.documentId === d.id && !m.reversesId).map((m) => METHODS[m.method]))].join(" y ") || "—";
   return ph("Recibos", "Recibos", "Imprimí o mandá por WhatsApp cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") + `<div class="grid g4 mb">${kpi("Comprobantes del mes", mes.length)}${kpi("Total del mes", fmt.money(mes.reduce((a, d) => a + (d.type === "credit_note" ? -d.total : d.total), 0)))}${kpi("Anulados", L.filter((d) => d.status === "voided").length)}${kpi("Emitidos en total", L.length)}</div>
-  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${fmt.date(d.issuedAt)}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
+  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${fmt.date(d.issuedAt)}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""} ${d.status !== "voided" && can("pos.void") ? btn("Anular", "doc-void", { sm: true, tone: "ghost", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
 }
 function printClientFicha(id) {
   const c = db.get("clients", id), s = activeSub(id), p = s ? planOf(s) : null;

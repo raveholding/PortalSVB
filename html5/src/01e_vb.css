@@ -167,3 +167,7 @@ th{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercas
 @media (max-width:560px){.ops{grid-template-columns:repeat(2,minmax(0,1fr))}.op.ancho{grid-column:1/-1}}
 .pal-box li{min-height:44px}.pal-box li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pal-box li span{white-space:nowrap;padding-left:8px}.pal-box li svg{flex:none}
 @media (max-width:860px){.pal{padding-top:14px}.pal-box ul{max-height:calc(100dvh - 110px)}.pal-box input{font-size:16px}}
+/* editar, borrar y deshacer */
+td.right>.btn{vertical-align:middle}.bfila{padding:0;width:36px;min-width:36px;justify-content:center;border:1px solid var(--line);background:var(--ink-850);color:var(--fg)}.bfila svg{width:16px;height:16px}.bfila.del:hover,.bfila.del:focus-visible{color:var(--crit);border-color:var(--crit)}
+.toast.con-boton{pointer-events:auto;display:flex;align-items:center;gap:14px}.toast.con-boton button{border:0;background:transparent;color:#FFA552;font:inherit;font-weight:700;cursor:pointer;min-height:32px;padding:0 4px;white-space:nowrap}
+@media (max-width:860px){.bfila{width:44px;min-width:44px;min-height:44px}}
