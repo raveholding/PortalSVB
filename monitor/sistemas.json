@@ -13,7 +13,6 @@
   {"nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema"},
   {"nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo"},
   {"nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "cliente", "cliente": "c-movimientointeligente", "ver": "Sistema de entrenamiento"},
-  {"nombre": "Demo Centro de Salud", "url": "https://raveholding.github.io/VB-CentrodeSalud/", "grupo": "demo"},
   {"nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube"},
   {"nombre": "Nube Cannabismatica", "url": "https://ouvfubqmrixdbgjhzhiu.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-cannabismatica", "ver": "Base de datos en la nube"},
   {"nombre": "Nube SebaChavez", "url": "https://mkzygcblwurwfsytdzwx.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-sebachavez", "ver": "Base de datos en la nube"},
