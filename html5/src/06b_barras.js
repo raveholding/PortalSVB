@@ -11,6 +11,8 @@ const GRUPO_IC = { Clientes: "👥", Sistemas: "🖥", Finanzas: "💰", Empresa
 
 /* items: { id, label, g, badge, activo, attr, candado } */
 function vbLateral({ marca, sub, principal, items, u, rol, salir, publico }) {
+  /* v3.4.1: los grupos arrancan abiertos; se olvida una sola vez lo que hubiera quedado cerrado */
+  if (MENU.leer("orden", 0) < 341) { MENU.poner("cerrados", []); MENU.poner("orden", 341); }
   const cerr = MENU.leer("cerrados", []), grupos = [];
   for (const x of items) { let g = grupos.find((q) => q.g === (x.g || "")); if (!g) grupos.push(g = { g: x.g || "", L: [] }); g.L.push(x); }
   const linea = (x) => `<${x.attr.startsWith("href") ? "a" : 'a role="button" tabindex="0"'} ${x.attr} class="${x.activo ? "active" : ""}" ${x.activo ? 'aria-current="page"' : ""} title="${esc(x.label)}" ${x.candado ? `aria-label="${esc(x.label)} (bloqueado: mejorar plan)" style="opacity:.6"` : ""}>${fe(IC[x.id])}<span class="t">${esc(x.label)}</span>${x.candado ? icon("lock") : ""}${x.badge ? `<span class="badge" data-badge="${x.id}">${x.badge}</span>` : ""}</a>`;
@@ -24,7 +26,7 @@ function vbLateral({ marca, sub, principal, items, u, rol, salir, publico }) {
     <div class="logo"><div class="logo-mark">VB</div><div><b>${esc(marca)}</b><span>${esc(sub)}</span></div></div>
     ${principal ? `<button type="button" class="cobrar" data-act="${principal.act}" title="${esc(principal.t)}">${fe(principal.ic)}<span>${esc(principal.t)}</span>${principal.k ? `<kbd>${principal.k}</kbd>` : ""}</button>` : ""}
     <nav class="nav">${nav}</nav>
-    <div class="side-foot"><button type="button" class="pin" data-act="menu-fijar" aria-pressed="${!pl}">${pl ? PIN_I : PLIEGA_I}<span>${pl ? "Dejar fijo" : "Plegar menú"}</span></button>
+    <div class="side-foot"><button type="button" class="pin" data-act="menu-fijar" aria-pressed="${!pl}" title="${pl ? "Dejar fijo" : "Plegar menú"}">${pl ? PIN_I : PLIEGA_I}<span>${pl ? "Dejar fijo" : "Plegar menú"}</span></button>
       <div class="side-user"><div class="avatar">${esc((u.name || "?")[0].toUpperCase())}</div><div class="grow"><b>${esc(u.name)}</b><small>${esc(rol)}</small></div>${salir ? `<button type="button" data-act="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${fe("🚪")}</button>` : ""}</div>
       ${isStandalone() || !salir ? "" : `<button type="button" class="pin inst" data-act="install">${fe("📲")}<span>Instalar la app</span></button>`}<div class="acc"><a class="w" target="_blank" rel="noopener" href="${esc(waLink(S.settings.channels?.whatsapp || "5493874484132", "Hola Vincular Business"))}" aria-label="WhatsApp de Vincular Business">${icon("wa")}</a>${publico}</div>
       <div class="firma">Desarrollado por <b>Vincular Business</b></div></div>
