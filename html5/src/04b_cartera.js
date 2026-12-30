@@ -7,11 +7,13 @@ const PERIODOS = [[1, "1 mes", 0], [3, "3 meses", .05], [6, "6 meses", .1], [12,
 /* Los planes de vincularbusiness.com.ar: FREE es el punto de venta gratis de /gratis; el resto, los abonos con sus módulos */
 const PLANES_WEB = [
   { id: "vb-free", code: "FREE", name: "FREE", tier: 0, price: 0, ai: false, lema: "Para empezar hoy", features: ["Punto de venta en el navegador, con 1 caja", "Sin límite de productos ni ventas", "Stock, caja con arqueo y reportes", "Ticket de 58 u 80 mm (no es factura)", "Respaldo gratis en la nube, si lo activás"] },
-  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, lema: "Ordená tu negocio", features: ["Punto de venta, lector y balanza", "Caja, stock, compras y proveedores", "Clientes, fiado y factura ARCA", "Funciona sin internet y sin luz", "Usuarios con permisos y auditoría"] },
-  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, lema: "Sumá un canal", features: ["Todo Base", "1 módulo a elección", "Club y cupones, equipo, logística, tienda online o paquete de tu rubro"] },
-  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119000, ai: false, lema: "Manejalo con datos", features: ["Todo Base", "3 módulos a elección", "Launch Pad y centro inteligente", "Finanzas: resultados, flujo y gastos", "Cartelera TV y estudio de diseño", "Sistema personalizado de tu rubro"] },
+  { id: "vb-base", code: "BASE", name: "Base", tier: 1, price: 62500, ai: false, lema: "Ordená tu negocio", features: ["Punto de venta, lector y balanza", "Caja con control, stock, compras y proveedores", "Clientes con sellos y cupones, fiado y factura ARCA", "Calendario e informes de ventas", "Funciona sin internet y sin luz", "Usuarios con permisos y auditoría"] },
+  { id: "vb-crecer", code: "CRECER", name: "Crecer", tier: 2, price: 87500, ai: false, lema: "Sumá un canal", features: ["Todo Base", "1 módulo a elección: Club completo, equipo, logística, tienda online o paquete de tu rubro", "Listas de precios y costos en dólares", "Producción con receta y toma de inventario"] },
+  { id: "vb-pro", code: "PRO", name: "Pro", tier: 3, price: 119000, ai: false, lema: "Manejalo con datos", features: ["Todo Crecer", "3 módulos a elección", "Finanzas y cartera de cheques", "Turnos automáticos por WhatsApp", "Cartelera TV y estudio de diseño", "Sistema personalizado de tu rubro"] },
   { id: "vb-total", code: "TOTAL", name: "Total", tier: 4, price: 175000, ai: true, lema: "Todo el sistema", features: ["Todo Pro", "Todos los módulos", "Asistente con IA por voz y escrito", "Lee facturas de proveedores con IA", "Contabilidad completa y bots", "Prioridad en soporte"] },
 ];
+/* Textos anteriores: si el plan guardado todavía los tiene tal cual, pasan solos a los nuevos (29/12/2026). Lo editado a mano se respeta. */
+const PLANES_ANTES = { 'vb-base': ["Punto de venta, lector y balanza", "Caja, stock, compras y proveedores", "Clientes, fiado y factura ARCA", "Funciona sin internet y sin luz", "Usuarios con permisos y auditoría"], 'vb-crecer': ["Todo Base", "1 módulo a elección", "Club y cupones, equipo, logística, tienda online o paquete de tu rubro"], 'vb-pro': ["Todo Base", "3 módulos a elección", "Launch Pad y centro inteligente", "Finanzas: resultados, flujo y gastos", "Cartelera TV y estudio de diseño", "Sistema personalizado de tu rubro"] };
 const PDV_FREE = "https://vincularbusiness.com.ar/gratis/usar";
 /* FREE no se cobra ni vence */
 const esFree = (s) => !!s && planOf(s)?.code === "FREE";
@@ -48,6 +50,7 @@ function asegurarPlanes() {
   sumarClientesVB(); asegurarPersonalizados();
   if (!S.plans.length) return; const falta = PLANES_WEB.filter((p) => !S.plans.some((x) => x.id === p.id)), viejos = S.plans.filter((p) => p.active && PLANES_VIEJOS.includes(p.code));
   const conWeb = S.plans.some((p) => p.id === "vb-base"); for (const p of falta) if (viejos.length || (conWeb && p.code === "FREE")) db.insert("plans", { ...p, active: true }, { silent: true });
+  for (const p of S.plans) if (PLANES_ANTES[p.id] && JSON.stringify(p.features) === JSON.stringify(PLANES_ANTES[p.id])) db.update("plans", p.id, { features: PLANES_WEB.find((x) => x.id === p.id).features }, { silent: true });
   for (const p of viejos) db.update("plans", p.id, { active: false }, { silent: true });
 }
 /* Tarjetas de planes con el período de pago, como en la web. pie(plan) = botón o aviso de cada una */

@@ -14,7 +14,7 @@ function viewPortal() {
   <div class="app">${vbLateral({ marca: nombreDe(c), sub: "Portal Vincular Business", items: PTABS.map(([id, label]) => ({ id: id === "plan" ? "crm" : id, label, activo: id === tab, attr: at(id), badge: id === "soporte" ? ab : 0 })), u: pv ? { name: nombreDe(c) } : u, rol: pv ? "Vista previa" : "Cliente", salir: !pv, principal: { act: "portal-ayuda", t: "Pedir ayuda", ic: "🙋" }, publico: c.web ? `<a class="p" target="_blank" rel="noopener" href="${esc(c.web)}">${fe("🖥")}Abrir mi sistema</a>` : "" })}
   <div class="main">${vbSuperior({ nombre: nombreDe(c), chips: d.s ? `<span class="chip ${SUB_EST[d.e.k][0]}">${d.p ? "Plan " + esc(d.p.name) + (d.e.k === "free" ? "" : " · ") : ""}${d.e.k === "free" ? "" : SUB_EST[d.e.k][1]}</span>` : "" })}
   <main class="content" id="view" data-route="portal">${PV[tab](d)}<p class="vb-firma">Desarrollado por <b>Vincular Business</b> · WhatsApp ${DEV.wa}</p></main></div>
-  ${vbAbajo(PTABS.map(([id, l]) => [id === "plan" ? "crm" : id, l, id === tab, at(id), id === "soporte" ? ab : 0]))}</div></div>`;
+  ${vbAbajo(PTABS.filter((t) => t[0] !== "plan").map(([id, l]) => [id === "plan" ? "crm" : id, l.replace(/^Mi /, "").replace(/^./, (x) => x.toUpperCase()), id === tab, at(id), id === "soporte" ? ab : 0]))}</div></div>`;
 }
 const estadoServicio = (d) => {
   const st = d.rs.map((r) => info(r).status), baja = st.includes("down"), lento = st.includes("degraded"), sin = !st.length || st.every((x) => x === "unknown");
