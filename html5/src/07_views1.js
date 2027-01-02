@@ -99,7 +99,7 @@ function clientForm(c = {}) {
     ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}</div>
     ${sec("Datos para facturar", [c.legalName !== c.tradeName && c.legalName, c.taxId, c.address], `
     ${field("Razón social", `<input class="in" name="legalName" value="${esc(c.legalName)}">`, "Si la dejás vacía, se usa el nombre del negocio.")}
-    ${field("CUIT", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
+    ${field("CUIT o CUIL", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-1" value="${esc(c.taxId)}">`)}
     ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
     ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}`)}
     ${sec("Su sistema", [c.systemName, c.tipoSistema === "personalizado" && "Personalizado", BASES[c.base]], `

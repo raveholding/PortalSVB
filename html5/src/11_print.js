@@ -85,7 +85,7 @@ const vbPieA4 = (ref) => `<div class="pie"><span>${esc(vbEmpresa())} · ${VB_WEB
 const vbCampo = (k, v) => `<div class="campo"><small>${esc(k)}</small><div>${v ? esc(v) : "&nbsp;"}</div></div>`;
 
 /* ───── 1. Ticket / comprobante ───── */
-printDocument = function (id) {
+function docCuerpo(id) {
   const d = db.get("documents", id);
   const rel = d.relatedId ? db.get("documents", d.relatedId) : null;
   const letra = { invoice_a: "A", invoice_b: "B", invoice_c: "C" }[d.type] || "X";
@@ -93,7 +93,7 @@ printDocument = function (id) {
   const cuerpo = `<div class="tk">
     <div class="marca">${VB_LOGO()}<div><b>${esc(vbEmpresa())}</b><span>${S.settings.cuit ? "CUIT " + esc(S.settings.cuit) + " · " : ""}Salta, Argentina</span><span>WhatsApp ${esc(DEV.wa)} · ${VB_WEB}</span></div></div>
     <div class="tipo"><span class="letra">${letra}</span><span>${esc(DOC_TYPES[d.type])}<br><small>Nº ${fmt.docNo(d.pos, d.number)}</small></span></div>
-    <table><tr><td>Fecha</td><td class="r">${fmt.dt(d.issuedAt)}</td></tr>
+    <table><tr><td>${d.paidAt ? "Fecha de pago" : "Fecha"}</td><td class="r">${d.paidAt ? fmt.date(d.paidAt) : fmt.dt(d.issuedAt)}</td></tr>${d.periodo ? `<tr><td>Mes que paga</td><td class="r"><b>${esc(mesTxt(d.periodo))}</b></td></tr>` : ""}${d.paidAt && d.paidAt !== d.issuedAt.slice(0, 10) ? `<tr><td>Emitido</td><td class="r">${fmt.date(d.issuedAt)}</td></tr>` : ""}
       <tr><td>Cliente</td><td class="r">${esc(d.customerName)}</td></tr>
       ${d.customerTaxId ? `<tr><td>CUIT</td><td class="r">${esc(d.customerTaxId)}</td></tr>` : ""}</table>
     ${d.status === "voided" ? `<div class="anulado">ANULADO · ${esc(d.voidReason)}</div>` : ""}<hr>
@@ -107,27 +107,44 @@ printDocument = function (id) {
       <tr><td>CAE</td><td class="r">${d.cae ? esc(d.cae) : "Comprobante interno"}</td></tr></table><hr>
     <div class="c gracias">${d.type === "deposit_receipt" ? "Recibo de seña: se descuenta del comprobante final." : "¡Gracias por elegirnos!"}</div>
     <div class="c sm mut">Soporte: ${VB_WEB}</div></div>`;
-  vbAbrir(docLabel(d), cuerpo, { ancho: 480, papel: true, wa: isPortalUser() || UI.preview ? "" : waRecibo(id, true) });
+  return cuerpo;
+}
+printDocument = function (id) {
+  const d = db.get("documents", id);
+  vbAbrir(docLabel(d), docCuerpo(id), { ancho: 480, papel: true, wa: isPortalUser() || UI.preview ? "" : waRecibo(id, true) });
   audit("PRINT", "documents", id, null, { label: docLabel(d) }); save();
 };
 
 /* Recibo por WhatsApp: se abre el chat con el texto listo; lo manda la persona */
+/* Ver el comprobante sin imprimirlo: así como sale en el papel, con las acciones al pie */
+function verRecibo(id) {
+  const d = db.get("documents", id), interno = !isPortalUser() && !UI.preview, wa = interno && waRecibo(id, true), corrige = interno && can("billing.manage") && d.status === "issued" && ["receipt", "deposit_receipt"].includes(d.type);
+  openModal(esc(docLabel(d)), `<div class="ver-doc"><iframe title="${esc(docLabel(d))}" srcdoc="${esc(`<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><style>${VB_CSS}body{background:#fff}</style></head><body>${docCuerpo(id)}</body></html>`)}" onload="this.style.height=this.contentDocument.documentElement.scrollHeight+'px'"></iframe></div>`,
+    { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Cerrar", "modal-close", { tone: "ghost" })}${corrige ? btn("Corregir mes o fecha", "doc-corregir", { data: { id } }) : ""}${interno ? btn("Enviar imagen", "recibo-enviar", { ic: "send", data: { id } }) : ""}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}WhatsApp</a>` : ""}${btn("Imprimir o PDF", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
+}
+Object.assign(A, {
+  "doc-ver": (el) => verRecibo(el.dataset.id),
+  "doc-corregir": (el) => { const d = db.get("documents", el.dataset.id);
+    openModal(`Corregir ${esc(docLabel(d))}`, `<p class="small muted mb">Cambia lo que dice el recibo. El número, el importe y el día en que lo emitiste quedan igual, y el cambio queda en la auditoría.</p><div class="fgrid">${field("Mes que paga", `<input class="in" type="month" name="periodo" value="${esc(d.periodo || "")}">`)}${field("Día del pago", `<input class="in" type="date" name="paidAt" max="${todayISO()}" value="${esc(pagadoEl(d).slice(0, 10))}">`)}</div>`,
+      { submitLabel: "Guardar", submit: (f) => { corregirRecibo(d.id, formData(f)); setTimeout(() => verRecibo(d.id), 60); return "Recibo corregido"; } }); },
+});
+
 function waRecibo(id, callado) {
   const d = db.get("documents", id), c = d.clientId && db.get("clients", d.clientId), tel = telWa(c?.phone);
   if (!tel) { if (!callado) toast("Ese cliente no tiene teléfono cargado", "warn"); return ""; }
-  return waLink(tel, `Hola! Te pasamos tu comprobante de ${vbEmpresa()}.\n\n${docLabel(d)} · ${fmt.date(d.issuedAt)}\n${d.items.map((i) => `${i.desc}: ${fmt.money(r2(i.qty * i.price), true)}`).join("\n")}\nTotal: ${fmt.money(d.total, true)}\n\nTambién lo tenés en tu portal: https://vincularbusiness.com.ar/portal/\n¡Gracias!`);
+  return waLink(tel, `Hola! Te pasamos tu comprobante de ${vbEmpresa()}.\n\n${docLabel(d)}${d.periodo ? " · " + mesTxt(d.periodo) : ""} · ${fmt.date(pagadoEl(d))}\n${d.items.map((i) => `${i.desc}: ${fmt.money(r2(i.qty * i.price), true)}`).join("\n")}\nTotal: ${fmt.money(d.total, true)}\n\nTambién lo tenés en tu portal: https://vincularbusiness.com.ar/portal/\n¡Gracias!`);
 }
 function reciboListo(id) {
   const d = db.get("documents", id), wa = waRecibo(id, true);
-  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Avisar por WhatsApp</a>` : ""}${btn("Enviar recibo", "recibo-enviar", { ic: "send", data: { id } })}${btn("Imprimir", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
+  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Avisar por WhatsApp</a>` : ""}${btn("Enviar recibo", "recibo-enviar", { ic: "send", data: { id } })}${btn("Ver recibo", "doc-ver", { tone: "primary", ic: "eye", data: { id } })}</div>` });
 }
 /* Todos los comprobantes emitidos */
 function viewRecibos() {
-  const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), mes = L.filter((d) => d.status !== "voided" && d.issuedAt.slice(0, 7) === monthKey());
+  const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => pagadoEl(b).localeCompare(pagadoEl(a)) || b.number - a.number), mes = L.filter((d) => d.status !== "voided" && pagadoEl(d).slice(0, 7) === monthKey());
   const medio = (d) => [...new Set(S.movements.filter((m) => m.documentId === d.id && !m.reversesId).map((m) => METHODS[m.method]))].join(" y ") || "—";
-  return ph("Recibos", "Recibos", "Imprimí o mandá por WhatsApp cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") +
+  return ph("Recibos", "Recibos", "Mirá, imprimí o mandá cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") +
   `<div class="grid g4 mb">${kpi("Comprobantes del mes", mes.length)}${kpi("Total del mes", fmt.money(mes.reduce((a, d) => a + (d.type === "credit_note" ? -d.total : d.total), 0)))}${kpi("Anulados", L.filter((d) => d.status === "voided").length)}${kpi("Emitidos en total", L.length)}</div>
-  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${fmt.date(d.issuedAt)}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""} ${d.status !== "voided" && can("pos.void") ? btn("Anular", "doc-void", { sm: true, tone: "ghost", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
+  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Mes que paga</th><th>Fecha de pago</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${esc(mesTxt(d.periodo)) || "—"}</td><td class="nowrap">${fmt.date(pagadoEl(d))}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Ver", "doc-ver", { sm: true, ic: "eye", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""} ${d.status !== "voided" && can("pos.void") ? btn("Anular", "doc-void", { sm: true, tone: "ghost", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
 }
 
 /* ───── 2. Ficha del cliente ───── */

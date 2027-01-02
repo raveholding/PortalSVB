@@ -257,11 +257,13 @@ function migrarPrivado() {
   if (!S.clientPrivate) S.clientPrivate = [];
   for (const c of S.clients) if ("notes" in c) { if (c.notes && !notasDe(c.id)) S.clientPrivate.push({ id: c.id, createdAt: nowISO(), notes: c.notes }); delete c.notes; }
 }
+/* Dígito verificador de ARCA: descubre un número mal tipeado sin consultar a nadie */
+function cuitValido(x) { const d = String(x || "").replace(/\D/g, ""); if (!/^(20|23|24|25|26|27|30|33|34)\d{9}$/.test(d)) return false; const r = 11 - [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((a, w, i) => a + w * +d[i], 0) % 11; return (r === 11 ? 0 : r === 10 ? 9 : r) === +d[10]; }
 function saveClient(data, id = null) {
   need("crm.write");
   if ("notes" in data) { const { notes, ...resto } = data; const c = saveClient(resto, id); setNotas(c.id, notes); return c; }
   if (!data.legalName || data.legalName.length < 2) throw new Error("Poné el nombre del negocio");
-  if (data.taxId && !/^\d{2}-?\d{8}-?\d$/.test(data.taxId)) throw new Error("CUIT inválido (formato 30-12345678-9)");
+  if (data.taxId && !cuitValido(data.taxId)) throw new Error("Ese CUIT o CUIL no es correcto: revisá los números");
   if (data.taxId && S.clients.some((c) => c.taxId === data.taxId && c.id !== id)) throw new Error("Ya existe un cliente con ese CUIT");
   return id ? db.update("clients", id, data) : db.insert("clients", { status: "lead", ownerId: currentUser().id, ...data });
 }

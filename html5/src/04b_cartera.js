@@ -120,12 +120,26 @@ function avisarVencimientos() {
 }
 
 /* Registrar un pago: corre el vencimiento, cierra el aviso del cliente y, si se pide, emite el recibo en la caja */
-function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
+/* Mes que paga un recibo («2026-11») y día en que se cobró. Son aparte de la fecha de emisión, que no cambia. */
+const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const mesTxt = (p) => /^\d{4}-(0[1-9]|1[0-2])$/.test(p || "") ? `${MESES_ES[+p.slice(5) - 1]} ${p.slice(0, 4)}` : "";
+const pagadoEl = (d) => d.paidAt || d.issuedAt;
+function corregirRecibo(id, { periodo, paidAt }) {
+  need("billing.manage"); const d = db.get("documents", id);
+  if (!d || d.status !== "issued") throw new Error("Ese comprobante está anulado");
+  if (!["receipt", "deposit_receipt"].includes(d.type)) throw new Error("Las facturas no se corrigen: se hace una nota de crédito");
+  if (periodo && !mesTxt(periodo)) throw new Error("Elegí el mes que paga");
+  if (!/^\d{4}-\d\d-\d\d$/.test(paidAt || "")) throw new Error("Elegí el día del pago");
+  if (paidAt > todayISO()) throw new Error("El día del pago no puede ser posterior a hoy");
+  db.update("documents", id, { periodo: periodo || null, paidAt }); return db.get("documents", id);
+}
+function registrarPago(subId, { vence, amount, method, recibo, detalle, periodo = null, paidAt = null, atrasado = false }) {
   need("billing.manage");
   const s = db.get("subscriptions", subId); amount = r2(amount);
   if (esFree(s)) throw new Error("El plan FREE no se cobra. Primero pasalo a otro plan");
   if (!/^\d{4}-\d\d-\d\d$/.test(vence || "")) throw new Error("Elegí el nuevo vencimiento");
-  if (s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
+  if (paidAt && (!/^\d{4}-\d\d-\d\d$/.test(paidAt) || paidAt > todayISO())) throw new Error("El día del pago no puede ser posterior a hoy");
+  if (!atrasado && s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
   if (!(amount >= 0)) throw new Error("Importe inválido");
   let doc = null;
   if (recibo) {
@@ -133,10 +147,11 @@ function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
     if (!openSessionOf() && !S.registers.length) throw new Error("No hay ninguna caja creada: destildá «Emitir recibo»");
     const caja = openSessionOf() || openSession(S.registers[0].id, 0);
     doc = issueDocument({ sessionId: caja.id, type: "receipt", clientId: s.clientId, items: [{ desc: detalle, qty: 1, price: amount, tax: 0 }], payments: [{ method, amount, reference: "" }] });
+    if (periodo || paidAt) db.update("documents", doc.id, { periodo, paidAt: paidAt || todayISO() });
   }
-  db.update("subscriptions", subId, { vence, trial: false, status: "active" });
+  if (!atrasado) db.update("subscriptions", subId, { vence, trial: false, status: "active" });
   const p = pagoInformado(s.clientId); if (p) db.update("tickets", p.id, { status: "resolved", resolvedAt: nowISO() });
-  db.insert("interactions", { clientId: s.clientId, userId: currentUser().id, kind: "note", subject: `Pago registrado · ${fmt.money(amount)}`, body: `${METHODS[method]} · nuevo vencimiento ${fmt.date(vence)}${doc ? " · " + docLabel(doc) : ""}`, at: nowISO() });
+  db.insert("interactions", { clientId: s.clientId, userId: currentUser().id, kind: "note", subject: `Pago registrado · ${fmt.money(amount)}`, body: `${METHODS[method]} ${periodo ? " · " + mesTxt(periodo) : ""}${atrasado ? "" : ` · nuevo vencimiento ${fmt.date(vence)}`}${doc ? " · " + docLabel(doc) : ""}`, at: nowISO() });
   return doc;
 }
 </script>

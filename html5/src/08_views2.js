@@ -319,13 +319,13 @@ function portalRecomienda(c) {
 /* Todo lo que se puede encontrar, lo más parecido primero. Lo usan el buscador de arriba y el del celular. */
 function buscarTodo(q) {
   const out = [], pon = (p, x) => { if (p) out.push({ ...x, p }); };
-  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [CLIENT_STATUS[c.status]?.[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
+  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, (c.taxId || "").replace(/\D/g, ""), c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [CLIENT_STATUS[c.status]?.[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
   for (const r of ROUTES) if (!r.oculta && (!r.perm || can(r.perm))) pon(parecido(q, r.label), { o: 1, k: "Secciones", ic: r.ic, t: r.label, s: "", go: "#/" + r.id });
   if (can("monitor.read")) for (const { R, nombre, peor } of sisPorCliente(S.resources.filter((r) => r.active))) pon(parecido(q, nombre, ...R.map(sisTipo), ...R.map((r) => r.endpoint)), { o: 2, k: "Sistemas", ic: "monitor", t: nombre, s: HEALTH[info(peor).status][1], go: "#/monitor?r=" + peor.id });
   if (can("tickets.read")) for (const t of S.tickets) pon(parecido(q, t.subject, tkNo(t), clientName(t.clientId)), { o: 3, k: "Pedidos de soporte", ic: "tickets", t: `${tkNo(t)} ${t.subject}`, s: clientName(t.clientId), act: "tk-open", id: t.id });
   if (can("inbox.manage")) for (const c of INBOX.list) pon(parecido(q, c.business || c.name, c.name, c.phone, c.email), { o: 4, k: "Contactos", ic: "chat", t: c.business || c.name, s: c.topic === "free" ? "Usa el FREE" : c.name, go: c.topic === "free" ? "#/clientes?f=free" : "#/atencion?c=" + c.id });
   if (can("docs.read")) for (const c of S.contracts) pon(parecido(q, c.title, c.code, clientName(c.clientId)), { o: 5, k: "Contratos", ic: "docs", t: c.title, s: clientName(c.clientId), act: "ctr-open", id: c.id });
-  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-print", id: d.id });
+  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-ver", id: d.id });
   return out.sort((a, b) => b.p - a.p || a.o - b.o || a.t.localeCompare(b.t));
 }
 function irA(x) { closeModal(); UI.search = ""; if (x.act) { render(); return A[x.act]({ dataset: { id: x.id || "" } }); } if (location.hash === x.go) render(); else location.hash = x.go; }

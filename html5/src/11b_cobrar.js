@@ -69,7 +69,7 @@ async function guardarComprobante(intId, file) {
 /* Recibo como imagen, para mandarlo adjunto */
 function reciboCanvas(id) {
   const d = db.get("documents", id), pagos = S.movements.filter((m) => m.documentId === d.id && !m.reversesId), W = 720, P = 48;
-  const filas = [["Fecha", fmt.dt(d.issuedAt)], ["Cliente", d.customerName], ...d.items.map((i) => ["Concepto", i.desc + (i.qty > 1 ? ` × ${i.qty}` : "")]), ["Medio de pago", [...new Set(pagos.map((m) => METHODS[m.method]))].join(" y ") || "—"]];
+  const filas = [[d.paidAt ? "Fecha de pago" : "Fecha", d.paidAt ? fmt.date(d.paidAt) : fmt.dt(d.issuedAt)], ...(d.periodo ? [["Mes que paga", mesTxt(d.periodo)]] : []), ["Cliente", d.customerName], ...d.items.map((i) => ["Concepto", i.desc + (i.qty > 1 ? ` × ${i.qty}` : "")]), ["Medio de pago", [...new Set(pagos.map((m) => METHODS[m.method]))].join(" y ") || "—"]];
   const cv = document.createElement("canvas"), g = cv.getContext("2d"), F = (p, w = 400) => { g.font = `${w} ${p}px "Segoe UI",Roboto,Arial,sans-serif`; };
   const partir = (t, ancho) => { const L = [""]; for (const w of String(t ?? "").split(/\s+/)) { const x = (L[L.length - 1] + " " + w).trim(); if (g.measureText(x).width > ancho && L[L.length - 1]) L.push(w); else L[L.length - 1] = x; } return L; };
   F(26, 600); const R = filas.map(([k, v]) => [k, partir(v, W - 2 * P - 210)]), alto = 470 + R.reduce((a, [, l]) => a + l.length * 34 + 18, 0) + (d.status === "voided" ? 60 : 0);

@@ -6,7 +6,7 @@
 (() => {
   const ST = {}, ORD = {}, PS = [10, 25, 50, 100, 0];
   const LS = (k) => { try { return JSON.parse(localStorage.getItem("vbt." + k) || "null"); } catch { return null; } }, LSs = (k, v) => { try { localStorage.setItem("vbt." + k, JSON.stringify(v)); } catch { } };
-  const SEC = /vigencia|versiones|visitas|leads|conv|referencia|usuario|huella|entidad|m[eé]todo|excepc|notas|oper[oó]|responsable|[uú]ltimo/i, NAME = /^(cliente|nombre|integrante|contacto|usuario|sistema)$/i;
+  const SEC = /^medio$|vigencia|versiones|visitas|leads|conv|referencia|usuario|huella|entidad|m[eé]todo|excepc|notas|oper[oó]|responsable|[uú]ltimo/i, NAME = /^(cliente|nombre|integrante|contacto|usuario|sistema)$/i;
   const txt = (e) => (e && e.textContent || "").replace(/\s+/g, " ").trim();
   /* dato principal de una celda: lo grande, sin el renglón chico de abajo */
   const cv = (td) => { if (!td) return ""; if (td.dataset.v != null) return td.dataset.v; const p = td.querySelector(".t,.pill,b"); return txt(p || td); };
@@ -31,7 +31,7 @@
   function cols(tb, hid) { heads(tb).forEach((h, i) => h.classList.toggle("vbt-c", hid.includes(i))); filas(tb).forEach((r) => [...r.cells].forEach((c, i) => c.classList.toggle("vbt-c", hid.includes(i)))); }
   function autoHide(tb) {
     cols(tb, []); const w = wrapOf(tb), room = w.clientWidth + 2; if (!w.clientWidth || tb.scrollWidth <= room || innerWidth <= 600) return [];
-    const C = info_(tb).filter((c) => !c.fixed && c.i > 0), hid = [];
+    const C = info_(tb).filter((c) => !c.fixed && c.i > 0 && !/^(importe|total|monto)$/i.test(c.t)), hid = [];
     for (const c of [...C.filter((c) => SEC.test(c.t)).reverse(), ...C.filter((c) => !SEC.test(c.t)).reverse()]) { if (C.length - hid.length <= 3) break; hid.push(c.i); cols(tb, hid); if (tb.scrollWidth <= room) break; }
     return hid;
   }

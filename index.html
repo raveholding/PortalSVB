@@ -551,6 +551,9 @@ td.right>.btn{vertical-align:middle}.bfila{padding:0;width:36px;min-width:36px;j
 .fx-cab{display:flex;gap:14px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}.fx-cab h1{font:700 24px/1.2 Georgia,"Times New Roman",serif}.fx{align-items:center;gap:13px}.fx-i{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--brand) 11%,transparent)}.fx-i .fe{width:22px;height:22px}.fx-a{display:grid;gap:5px;justify-items:end;text-align:right;flex:none}.fx-a small{font-size:12px}.fx .small{line-height:1.4}.fx-g{align-items:start}
 .atajos{display:grid;gap:9px}.atajos>div{display:flex;gap:12px;align-items:center}.atajos kbd{flex:none;min-width:78px;text-align:center;font:700 13px/1 inherit;font-family:inherit;padding:8px 9px;border:1px solid var(--line);border-bottom-width:3px;border-radius:9px;background:var(--bg)}.guia{align-items:start}.guia details{border-bottom:1px solid var(--line2);padding:2px 0}.guia details:last-child{border:0}.guia summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;list-style:none;gap:10px;justify-content:space-between}.guia summary::-webkit-details-marker{display:none}.guia summary::after{content:"+";font-size:20px;font-weight:500;color:var(--fg-subtle)}.guia details[open] summary::after{content:"−"}.guia details p{margin:0 0 13px;color:var(--fg-muted);line-height:1.5}
 @media(max-width:860px){.fx{align-items:flex-start;flex-wrap:nowrap}.fx-a{max-width:112px}.fx-a .btn.sm{min-height:40px;padding:0 11px}.fx-cab .tabs{width:100%}.fx-cab .tabs button{flex:1;min-height:42px}.atajos{display:none}.guia .card:has(.atajos){display:none}}
+
+/* vista previa de un comprobante */
+.ver-doc{background:#e9e7e1;border-radius:14px;padding:14px;display:flex;justify-content:center;max-height:60vh;overflow:auto}.ver-doc iframe{width:330px;max-width:100%;min-height:420px;border:0;background:#fff;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.18);flex:none}
 </style>
 </head>
 <body>
@@ -958,14 +961,14 @@ var __spreadValues = (a, b) => {
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCIm2QWiHGuMU846qtfoSBdi4j_7tfDedA",
-  authDomain: "rave-holding.firebaseapp.com",
-  projectId: "rave-holding",
-  storageBucket: "rave-holding.firebasestorage.app",
-  messagingSenderId: "770821596165",
-  appId: "1:770821596165:web:bd124af2976ccb9736686c"
+  apiKey: "AIzaSyA_wrhu1tQfJ1YLPUQW02CRow_W_a2Z48A",
+  authDomain: "vincular-business-5279e.firebaseapp.com",
+  projectId: "vincular-business-5279e",
+  storageBucket: "vincular-business-5279e.firebasestorage.app",
+  messagingSenderId: "545253967176",
+  appId: "1:545253967176:web:c961bf06cb74a2da459f7d"
 };
-const SUPERADMINS = ["vincularbusiness@gmail.com", "raveholding@gmail.com"];
+const SUPERADMINS = ["vincularbusiness@gmail.com"];
 const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate"];
 const PORTAL_READ = ["clients", "subscriptions", "contracts", "contractVersions", "documents", "resources", "tickets", "ticketMessages"];
 const PORTAL_WRITE = ["tickets", "ticketMessages", "notifications"];
@@ -2299,6 +2302,12 @@ function migrarPrivado() {
     delete c.notes;
   }
 }
+function cuitValido(x) {
+  const d = String(x || "").replace(/\D/g, "");
+  if (!/^(20|23|24|25|26|27|30|33|34)\d{9}$/.test(d)) return false;
+  const r = 11 - [5, 4, 3, 2, 7, 6, 5, 4, 3, 2].reduce((a, w, i) => a + w * +d[i], 0) % 11;
+  return (r === 11 ? 0 : r === 10 ? 9 : r) === +d[10];
+}
 function saveClient(data, id = null) {
   need("crm.write");
   if ("notes" in data) {
@@ -2308,7 +2317,7 @@ function saveClient(data, id = null) {
     return c;
   }
   if (!data.legalName || data.legalName.length < 2) throw new Error("Poné el nombre del negocio");
-  if (data.taxId && !/^\d{2}-?\d{8}-?\d$/.test(data.taxId)) throw new Error("CUIT inválido (formato 30-12345678-9)");
+  if (data.taxId && !cuitValido(data.taxId)) throw new Error("Ese CUIT o CUIL no es correcto: revisá los números");
   if (data.taxId && S.clients.some((c) => c.taxId === data.taxId && c.id !== id)) throw new Error("Ya existe un cliente con ese CUIT");
   return id ? db.update("clients", id, data) : db.insert("clients", __spreadValues({ status: "lead", ownerId: currentUser().id }, data));
 }
@@ -2752,13 +2761,28 @@ function avisarVencimientos() {
     notify({ kind: "billing", title: d < 0 ? `Venció el plan de ${clientName(s.clientId)}` : `El plan de ${clientName(s.clientId)} vence ${enDias(d)}`, body: fmt.date(s.vence) + " · " + fmt.money(cuota(s)) + " · Tocá para mandarle el cobro por WhatsApp", severity: d <= 1 ? "critical" : "warning", telegram: true, link: "#/cobros?avisar=" + s.id, dedupe: `ven:${s.id}:${s.vence}:${et}` });
   }
 }
-function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
+const MESES_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const mesTxt = (p) => /^\d{4}-(0[1-9]|1[0-2])$/.test(p || "") ? `${MESES_ES[+p.slice(5) - 1]} ${p.slice(0, 4)}` : "";
+const pagadoEl = (d) => d.paidAt || d.issuedAt;
+function corregirRecibo(id, { periodo, paidAt }) {
+  need("billing.manage");
+  const d = db.get("documents", id);
+  if (!d || d.status !== "issued") throw new Error("Ese comprobante está anulado");
+  if (!["receipt", "deposit_receipt"].includes(d.type)) throw new Error("Las facturas no se corrigen: se hace una nota de crédito");
+  if (periodo && !mesTxt(periodo)) throw new Error("Elegí el mes que paga");
+  if (!/^\d{4}-\d\d-\d\d$/.test(paidAt || "")) throw new Error("Elegí el día del pago");
+  if (paidAt > todayISO()) throw new Error("El día del pago no puede ser posterior a hoy");
+  db.update("documents", id, { periodo: periodo || null, paidAt });
+  return db.get("documents", id);
+}
+function registrarPago(subId, { vence, amount, method, recibo, detalle, periodo = null, paidAt = null, atrasado = false }) {
   need("billing.manage");
   const s = db.get("subscriptions", subId);
   amount = r2(amount);
   if (esFree(s)) throw new Error("El plan FREE no se cobra. Primero pasalo a otro plan");
   if (!/^\d{4}-\d\d-\d\d$/.test(vence || "")) throw new Error("Elegí el nuevo vencimiento");
-  if (s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
+  if (paidAt && (!/^\d{4}-\d\d-\d\d$/.test(paidAt) || paidAt > todayISO())) throw new Error("El día del pago no puede ser posterior a hoy");
+  if (!atrasado && s.vence && vence <= s.vence) throw new Error("El nuevo vencimiento tiene que ser posterior al actual");
   if (!(amount >= 0)) throw new Error("Importe inválido");
   let doc = null;
   if (recibo) {
@@ -2766,11 +2790,12 @@ function registrarPago(subId, { vence, amount, method, recibo, detalle }) {
     if (!openSessionOf() && !S.registers.length) throw new Error("No hay ninguna caja creada: destildá «Emitir recibo»");
     const caja = openSessionOf() || openSession(S.registers[0].id, 0);
     doc = issueDocument({ sessionId: caja.id, type: "receipt", clientId: s.clientId, items: [{ desc: detalle, qty: 1, price: amount, tax: 0 }], payments: [{ method, amount, reference: "" }] });
+    if (periodo || paidAt) db.update("documents", doc.id, { periodo, paidAt: paidAt || todayISO() });
   }
-  db.update("subscriptions", subId, { vence, trial: false, status: "active" });
+  if (!atrasado) db.update("subscriptions", subId, { vence, trial: false, status: "active" });
   const p = pagoInformado(s.clientId);
   if (p) db.update("tickets", p.id, { status: "resolved", resolvedAt: nowISO() });
-  db.insert("interactions", { clientId: s.clientId, userId: currentUser().id, kind: "note", subject: `Pago registrado · ${fmt.money(amount)}`, body: `${METHODS[method]} · nuevo vencimiento ${fmt.date(vence)}${doc ? " · " + docLabel(doc) : ""}`, at: nowISO() });
+  db.insert("interactions", { clientId: s.clientId, userId: currentUser().id, kind: "note", subject: `Pago registrado · ${fmt.money(amount)}`, body: `${METHODS[method]} ${periodo ? " · " + mesTxt(periodo) : ""}${atrasado ? "" : ` · nuevo vencimiento ${fmt.date(vence)}`}${doc ? " · " + docLabel(doc) : ""}`, at: nowISO() });
   return doc;
 }
 </script>
@@ -3596,7 +3621,7 @@ function clientForm(c = {}) {
     ${field("Notas", `<textarea class="in" name="notes" rows="2">${esc(c.id ? notasDe(c.id) : "")}</textarea>`, "Sólo las ve el equipo.", "full")}</div>
     ${sec("Datos para facturar", [c.legalName !== c.tradeName && c.legalName, c.taxId, c.address], `
     ${field("Razón social", `<input class="in" name="legalName" value="${esc(c.legalName)}">`, "Si la dejás vacía, se usa el nombre del negocio.")}
-    ${field("CUIT", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-9" value="${esc(c.taxId)}">`)}
+    ${field("CUIT o CUIL", `<input class="in" name="taxId" inputmode="numeric" placeholder="30-12345678-1" value="${esc(c.taxId)}">`)}
     ${field("Condición IVA", `<select class="in" name="taxCondition">${opts([["", "Sin cargar"], ["RI", "Responsable inscripto"], ["Monotributo", "Monotributo"], ["Exento", "Exento"], ["CF", "Consumidor final"]], c.taxCondition)}</select>`)}
     ${field("Dirección", `<input class="in" name="address" value="${esc(c.address)}">`)}`)}
     ${sec("Su sistema", [c.systemName, c.tipoSistema === "personalizado" && "Personalizado", BASES[c.base]], `
@@ -3991,13 +4016,13 @@ function buscarTodo(q) {
   const out = [], pon = (p, x) => {
     if (p) out.push(__spreadProps(__spreadValues({}, x), { p }));
   };
-  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [(_a = CLIENT_STATUS[c.status]) == null ? void 0 : _a[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
+  if (can("crm.read")) for (const c of S.clients) pon(parecido(q, nombreDe(c), c.legalName, c.industry, c.phone, c.email, c.taxId, (c.taxId || "").replace(/\D/g, ""), c.city), { o: 0, k: "Clientes", ic: "hr", t: nombreDe(c), s: [(_a = CLIENT_STATUS[c.status]) == null ? void 0 : _a[1], c.industry].filter(Boolean).join(" · "), go: "#/cliente?id=" + c.id });
   for (const r of ROUTES) if (!r.oculta && (!r.perm || can(r.perm))) pon(parecido(q, r.label), { o: 1, k: "Secciones", ic: r.ic, t: r.label, s: "", go: "#/" + r.id });
   if (can("monitor.read")) for (const { R, nombre, peor } of sisPorCliente(S.resources.filter((r) => r.active))) pon(parecido(q, nombre, ...R.map(sisTipo), ...R.map((r) => r.endpoint)), { o: 2, k: "Sistemas", ic: "monitor", t: nombre, s: HEALTH[info(peor).status][1], go: "#/monitor?r=" + peor.id });
   if (can("tickets.read")) for (const t of S.tickets) pon(parecido(q, t.subject, tkNo(t), clientName(t.clientId)), { o: 3, k: "Pedidos de soporte", ic: "tickets", t: `${tkNo(t)} ${t.subject}`, s: clientName(t.clientId), act: "tk-open", id: t.id });
   if (can("inbox.manage")) for (const c of INBOX.list) pon(parecido(q, c.business || c.name, c.name, c.phone, c.email), { o: 4, k: "Contactos", ic: "chat", t: c.business || c.name, s: c.topic === "free" ? "Usa el FREE" : c.name, go: c.topic === "free" ? "#/clientes?f=free" : "#/atencion?c=" + c.id });
   if (can("docs.read")) for (const c of S.contracts) pon(parecido(q, c.title, c.code, clientName(c.clientId)), { o: 5, k: "Contratos", ic: "docs", t: c.title, s: clientName(c.clientId), act: "ctr-open", id: c.id });
-  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-print", id: d.id });
+  if (can("pos.operate") || can("crm.read")) for (const d of S.documents) pon(parecido(q, d.customerName, docLabel(d), clientName(d.clientId)), { o: 6, k: "Recibos y facturas", ic: "print", t: docLabel(d), s: `${d.customerName || ""} · ${fmt.money(d.total)}`, act: "doc-ver", id: d.id });
   return out.sort((a, b) => b.p - a.p || a.o - b.o || a.t.localeCompare(b.t));
 }
 function irA(x) {
@@ -4944,7 +4969,7 @@ function viewClientes() {
     const s = activeSub(c.id), e = subEstado(s), rs = S.resources.filter((r) => r.active && r.clientId === c.id);
     const v = rs.map((r) => info(r).version).find(Boolean);
     const malos = rs.filter((r) => info(r).status === "down").length;
-    return `<tr ${fuera ? "data-fuera hidden" : ""} data-busca="${esc([c.legalName, c.industry, c.city, c.phone, c.email, c.taxId, (_a2 = CLIENT_STATUS[c.status]) == null ? void 0 : _a2[1]].filter(Boolean).join(" · "))}"><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${c.status === "active" ? "" : CLIENT_STATUS[c.status][1] + " · "}${esc(h.motivos[0] || c.industry || "Sin problemas")}</small>${c.tipoSistema === "personalizado" ? `<small>Personalizado${BASES[c.base] ? " · " + BASES[c.base] : ""}</small>` : ""}</span></a></td>
+    return `<tr ${fuera ? "data-fuera hidden" : ""} data-busca="${esc([c.legalName, c.industry, c.city, c.phone, c.email, c.taxId, (c.taxId || "").replace(/\D/g, ""), (_a2 = CLIENT_STATUS[c.status]) == null ? void 0 : _a2[1]].filter(Boolean).join(" · "))}"><td><a class="pend" href="#/cliente?id=${c.id}">${sdot(c.status === "active" ? h.tono : "")}<span><b>${esc(nombreDe(c))}</b><small>${c.status === "active" ? "" : CLIENT_STATUS[c.status][1] + " · "}${esc(h.motivos[0] || c.industry || "Sin problemas")}</small>${c.tipoSistema === "personalizado" ? `<small>Personalizado${BASES[c.base] ? " · " + BASES[c.base] : ""}</small>` : ""}</span></a></td>
       <td data-l="Sistema">${!rs.length ? '<span class="subtle">Sin cargar</span>' : malos ? pill("crit", `${malos} sin funcionar`, true) : rs.some((r) => info(r).status === "operational") ? pill("ok", "Funciona", true) : pill("", "Sin revisar")}${v ? `<div class="s">V${esc(v)}${atrasada(v) ? " · hay una más nueva" : ""}</div>` : ""}</td>
       <td data-l="Plan">${s ? `<span class="t">${esc((_b = planOf(s)) == null ? void 0 : _b.name)}</span><div class="s">${precioTxt(s)}</div>` : `<span class="subtle">${c.propio ? "Propio" : "Sin plan"}</span>`}</td>
       <td data-l="Vence">${(s == null ? void 0 : s.vence) ? `<span class="t">${fmt.date(s.vence)}</span><div class="s">${enDias(e.dias)}</div>` : `<span class="subtle">${esFree(s) ? "No vence" : "Sin fecha"}</span>`}</td>
@@ -4976,7 +5001,7 @@ function viewCliente() {
     ${card("Acceso al portal", `<ul class="list">${us.map((u) => `<li class="row wrap"><span class="grow"><b class="small">${esc(u.name)}</b><div class="xs subtle">${esc(u.email)}</div></span>${!u.active ? pill("", "Inactivo") : u.entro ? pill("ok", "Ya entró") : pill("info", "Invitado")}${can("settings.manage") ? btn("Invitar", "acc-invitar", { sm: true, data: { id: u.id } }) + btn("Reiniciar", "acc-reiniciar", { sm: true, tone: "ghost", data: { id: u.id } }) + btnFila("edit", "acc-editar", u.id, u.email) + btnFila("del", "acc-del", u.id, u.email) : ""}</li>`).join("") || '<li class="empty">Todavía no está invitado</li>'}</ul>`, { action: can("settings.manage") ? btn("Invitar al portal", "acc-nuevo", { sm: true, data: { cid: id } }) : "" })}
     ${card("Datos", `<div class="card-b datos" style="margin:0">${dato("Razón social", esc(c.legalName))}${dato("CUIT", esc(c.taxId))}${dato("IVA", esc(c.taxCondition))}${dato("Email", esc(c.email))}${dato("Teléfono", esc(c.phone))}${dato("Dirección", esc([c.address, c.city].filter(Boolean).join(", ")))}${dato("Rubro", esc(c.industry))}${dato("Sistema", esc([c.systemName, c.tipoSistema === "personalizado" ? "Personalizado" : ""].filter(Boolean).join(" · ")))}${dato("Sus datos", BASES[c.base])}${dato("Alta", c.altaDate && fmt.date(c.altaDate))}${dato("Entrega", c.entregaDate && fmt.date(c.entregaDate))}${dato("Notas internas", esc(notasDe(id)))}</div>`, { action: btn("Imprimir", "client-ficha", { sm: true, tone: "ghost", ic: "print", data: { id } }) })}
     ${can("docs.read") ? card("Contratos", `<ul class="list">${ks.map((k) => `<li class="row" style="cursor:pointer" data-act="ctr-open" data-id="${k.id}"><span class="grow"><b class="small">${esc(k.title)}</b><div class="xs subtle">${k.code}${k.endDate ? " · hasta " + fmt.date(k.endDate) : ""}</div></span>${mapPill(CONTRACT_STATUS, k.status)}</li>`).join("") || '<li class="empty">Sin contratos</li>'}</ul>`, { action: btn("Imprimir modelo", "client-contrato", { sm: true, tone: "ghost", data: { id } }) }) : ""}
-    ${docs.length ? card("Comprobantes", `<ul class="list">${docs.map((d) => `<li class="row small"><span class="grow">${docLabel(d)}<div class="xs subtle">${fmt.date(d.issuedAt)}</div></span><b>${fmt.money(d.total)}</b>${btn("", "doc-print", { sm: true, tone: "ghost", ic: "print", data: { id: d.id } })}</li>`).join("")}</ul>`) : ""}
+    ${docs.length ? card("Comprobantes", `<ul class="list">${docs.map((d) => `<li class="row small"><span class="grow">${docLabel(d)}<div class="xs subtle">${esc(mesTxt(d.periodo) || "")}${d.periodo ? " · " : ""}${fmt.date(pagadoEl(d))}</div></span><b>${fmt.money(d.total)}</b>${btn("Ver", "doc-ver", { sm: true, tone: "ghost", ic: "eye", data: { id: d.id } })}</li>`).join("")}</ul>`) : ""}
   </div></div>`;
 }
 function filaSistema(r) {
@@ -5366,8 +5391,13 @@ Object.assign(A, {
     const s = db.get("subscriptions", el.dataset.id);
     if (esFree(s)) return toast("El plan FREE no se cobra. Primero pasalo a otro plan.", "warn");
     const desde = s.vence && diasHasta(s.vence) >= -GRACIA_DIAS ? s.vence : todayISO(), op = can("pos.operate"), caja = op && !!openSessionOf();
-    const calc = (n) => cuota(s, n), m0 = mesesDe(s);
-    openModal(`Registrar pago · ${esc(clientName(s.clientId))}`, `<div class="fgrid">${field("Período que paga", `<select class="in" name="meses">${PERIODOS.map(([n, l, d]) => `<option value="${n}" data-vence="${sumarMeses(desde, n)}" data-total="${calc(n)}" ${n === m0 ? "selected" : ""}>${l}${d ? ` (${d * 100} % de descuento)` : ""}</option>`).join("")}</select>`)}
+    const calc = (n) => cuota(s, n), m0 = mesesDe(s), viejo = () => {
+      var _a;
+      const p = (_a = $("#modal-form [name=periodo]")) == null ? void 0 : _a.value;
+      return !!(p && s.vence && p < desde.slice(0, 7));
+    };
+    openModal(`Registrar pago · ${esc(clientName(s.clientId))}`, `<div class="fgrid">${field("Mes que paga", `<input class="in" type="month" name="periodo" value="${desde.slice(0, 7)}" max="${sumarMeses(todayISO(), 24).slice(0, 7)}">`, "Sale en el recibo. Si es un mes ya vencido, el vencimiento no se mueve.")}${field("Día del pago", `<input class="in" type="date" name="paidAt" value="${todayISO()}" max="${todayISO()}">`)}
+      ${field("Cada cuánto", `<select class="in" name="meses">${PERIODOS.map(([n, l, d]) => `<option value="${n}" data-vence="${sumarMeses(desde, n)}" data-total="${calc(n)}" ${n === m0 ? "selected" : ""}>${l}${d ? ` (${d * 100} % de descuento)` : ""}</option>`).join("")}</select>`)}
       ${field("Nuevo vencimiento", `<input class="in" type="date" name="vence" value="${sumarMeses(desde, m0)}">`)}${field("Importe", `<input class="in num" type="number" min="0" step="0.01" name="amount" value="${calc(m0)}">`)}${field("Medio de pago", `<select class="in" name="method">${opts(Object.entries(METHODS), s.medio || "transfer")}</select>`)}
       ${field("Comprobante que te mandó el cliente (opcional)", `<input class="in" type="file" name="adj" accept="image/*,application/pdf">`, "Foto, captura o PDF. Queda en su historial; sólo lo ve el equipo.", "full")}</div>
       <label class="row small"><input type="checkbox" name="recibo" ${op ? "checked" : "disabled"}> Emitir recibo para imprimir o enviar</label><p class="xs subtle" style="margin-top:6px">${!op ? "Tu usuario no opera la caja: se corre el vencimiento sin recibo." : caja ? "El cliente ve el recibo en su portal." : "El cliente ve el recibo en su portal. La caja está cerrada: se abre sola, con fondo $ 0, para registrar el cobro."}</p>`, {
@@ -5375,7 +5405,7 @@ Object.assign(A, {
       submit: (f) => {
         var _a, _b;
         const d = formData(f), adj = ((_a = d.adj) == null ? void 0 : _a.size) ? d.adj : null;
-        const doc = registrarPago(s.id, { vence: d.vence, amount: Number(d.amount), method: d.method, recibo: !!d.recibo, detalle: `${((_b = planOf(s)) == null ? void 0 : _b.name) || "Abono"} · ${PERIODOS.find((q) => q[0] === +d.meses)[1]}` });
+        const doc = registrarPago(s.id, { vence: d.vence || s.vence, amount: Number(d.amount), method: d.method, recibo: !!d.recibo, detalle: `${((_b = planOf(s)) == null ? void 0 : _b.name) || "Abono"} · ${PERIODOS.find((q) => q[0] === +d.meses)[1]}`, periodo: d.periodo || null, paidAt: d.paidAt || null, atrasado: viejo() });
         if (adj) {
           const it = S.interactions[S.interactions.length - 1];
           guardarComprobante(it.id, adj).then(() => {
@@ -5392,6 +5422,12 @@ Object.assign(A, {
       const o = sel.selectedOptions[0];
       $("#modal-form [name=vence]").value = o.dataset.vence;
       $("#modal-form [name=amount]").value = o.dataset.total;
+    };
+    const per = $("#modal-form [name=periodo]"), ven = $("#modal-form [name=vence]");
+    per.oninput = () => {
+      const v = viejo();
+      ven.disabled = v;
+      ven.value = v ? s.vence : sel.selectedOptions[0].dataset.vence;
     };
   },
   "plans-web": async () => {
@@ -5662,7 +5698,7 @@ ${r}`;
 });
 </script>
 <script>
-const PREVIEW_OK = /* @__PURE__ */ new Set(["plan-periodo", "menu", "menu-fijar", "menu-grupo", "ptab", "cli-preview-fin", "theme", "doc-print", "modal-close", "modal-bg", "logout"]);
+const PREVIEW_OK = /* @__PURE__ */ new Set(["plan-periodo", "menu", "menu-fijar", "menu-grupo", "ptab", "cli-preview-fin", "theme", "doc-print", "doc-ver", "modal-close", "modal-bg", "logout"]);
 const PTABS = [["inicio", "Inicio", "dashboard"], ["sistema", "Mi sistema", "monitor"], ["pagos", "Pagos", "pos"], ["soporte", "Soporte", "chat"], ["plan", "Mi plan", "docs"]];
 const waVB = (t) => {
   var _a;
@@ -5705,7 +5741,7 @@ const PV = {
   inicio: (d) => estadoServicio(d) + `<div class="qas mb">${accion("🙋", "Pedir ayuda", 'data-act="portal-ayuda"', "Escribile al equipo", true)}${d.e.k === "free" ? accion("⭐", "Mejorar mi plan", 'data-act="ptab" data-id="plan"', "Mirá lo que suma cada uno") : accion("💳", "Avisar un pago", 'data-act="portal-pago"', "Lo confirmamos nosotros")}${accion("🧾", "Mis recibos", 'data-act="ptab" data-id="pagos"', "Ver e imprimir")}${accion("🎁", "Recomendar", 'data-act="ptab" data-id="plan"', "Ganá descuentos")}</div>
     <div class="grid g2">${bloqueVence(d)}${card("Tus pedidos", listaTk(d.tks.filter((t) => !["resolved", "closed"].includes(t.status)).slice(0, 5)))}</div>`,
   sistema: (d) => estadoServicio(d) + card("Funcionamiento", d.rs.length ? `<ul class="list">${d.rs.map(filaSistema).join("")}</ul>` : '<div class="empty">Sin sistemas cargados</div>', { sub: "Cada barra es un día de los últimos 30", cls: "mb" }) + card("Datos de tu sistema", `<div class="card-b datos" style="margin:0"><div><span>Sistema</span>${esc(d.c.systemName || "Sistema Vincular Business")}</div>${d.c.altaDate ? `<div><span>Alta</span>${fmt.date(d.c.altaDate)}</div>` : ""}${d.c.entregaDate ? `<div><span>Entrega</span>${fmt.date(d.c.entregaDate)}</div>` : ""}</div>`),
-  pagos: (d) => `<div class="mb">${bloqueVence(d)}</div>` + card("Recibos y facturas", `<div class="tw"><table><thead><tr><th>Comprobante</th><th>Fecha</th><th class="right">Importe</th><th></th></tr></thead><tbody>${d.docs.map((x) => `<tr><td><span class="t">${docLabel(x)}</span> ${x.status === "voided" ? pill("crit", "Anulado") : ""}</td><td data-l="Fecha">${fmt.date(x.issuedAt)}</td><td data-l="Importe" class="right num t">${fmt.money(x.total, true)}</td><td class="right">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: x.id } })}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">Todavía no hay comprobantes</td></tr>'}</tbody></table></div>`),
+  pagos: (d) => `<div class="mb">${bloqueVence(d)}</div>` + card("Recibos y facturas", `<div class="tw"><table><thead><tr><th>Comprobante</th><th>Mes que paga</th><th>Fecha</th><th class="right">Importe</th><th></th></tr></thead><tbody>${d.docs.map((x) => `<tr><td><span class="t">${docLabel(x)}</span> ${x.status === "voided" ? pill("crit", "Anulado") : ""}</td><td data-l="Mes que paga">${esc(mesTxt(x.periodo)) || "—"}</td><td data-l="Fecha">${fmt.date(pagadoEl(x))}</td><td data-l="Importe" class="right num t">${fmt.money(x.total, true)}</td><td class="right">${btn("Ver", "doc-ver", { sm: true, ic: "eye", data: { id: x.id } })}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">Todavía no hay comprobantes</td></tr>'}</tbody></table></div>`),
   soporte: (d) => `<div class="grid g2">${card("Pedir ayuda", `<div class="card-b"><form id="portal-ticket">${newTicketForm(d.cid)}<button class="btn primary block" type="submit" ${UI.preview ? "disabled" : ""}>${icon("send")}Enviar pedido</button></form><a class="btn ghost block" style="margin-top:8px" target="_blank" rel="noopener" href="${waVB(`Hola, soy de ${nombreDe(d.c)} y necesito ayuda.`)}">${icon("wa")}Prefiero WhatsApp</a></div>`)}${card("Tus pedidos", listaTk(d.tks))}</div>`,
   plan: (d) => {
     var _a;
@@ -7382,7 +7418,7 @@ const vbCabeceraA4 = (titulo, sub) => `<div class="cab"><div class="marca">${VB_
   <h1>${titulo}</h1>${sub ? `<div class="mut sm">${sub}</div>` : ""}`;
 const vbPieA4 = (ref) => `<div class="pie"><span>${esc(vbEmpresa())} · ${VB_WEB}</span><span>${esc(ref)} · emitido el ${fmt.date(nowISO())}</span></div>`;
 const vbCampo = (k, v) => `<div class="campo"><small>${esc(k)}</small><div>${v ? esc(v) : "&nbsp;"}</div></div>`;
-printDocument = function(id) {
+function docCuerpo(id) {
   const d = db.get("documents", id);
   const rel = d.relatedId ? db.get("documents", d.relatedId) : null;
   const letra = { invoice_a: "A", invoice_b: "B", invoice_c: "C" }[d.type] || "X";
@@ -7390,7 +7426,7 @@ printDocument = function(id) {
   const cuerpo = `<div class="tk">
     <div class="marca">${VB_LOGO()}<div><b>${esc(vbEmpresa())}</b><span>${S.settings.cuit ? "CUIT " + esc(S.settings.cuit) + " · " : ""}Salta, Argentina</span><span>WhatsApp ${esc(DEV.wa)} · ${VB_WEB}</span></div></div>
     <div class="tipo"><span class="letra">${letra}</span><span>${esc(DOC_TYPES[d.type])}<br><small>Nº ${fmt.docNo(d.pos, d.number)}</small></span></div>
-    <table><tr><td>Fecha</td><td class="r">${fmt.dt(d.issuedAt)}</td></tr>
+    <table><tr><td>${d.paidAt ? "Fecha de pago" : "Fecha"}</td><td class="r">${d.paidAt ? fmt.date(d.paidAt) : fmt.dt(d.issuedAt)}</td></tr>${d.periodo ? `<tr><td>Mes que paga</td><td class="r"><b>${esc(mesTxt(d.periodo))}</b></td></tr>` : ""}${d.paidAt && d.paidAt !== d.issuedAt.slice(0, 10) ? `<tr><td>Emitido</td><td class="r">${fmt.date(d.issuedAt)}</td></tr>` : ""}
       <tr><td>Cliente</td><td class="r">${esc(d.customerName)}</td></tr>
       ${d.customerTaxId ? `<tr><td>CUIT</td><td class="r">${esc(d.customerTaxId)}</td></tr>` : ""}</table>
     ${d.status === "voided" ? `<div class="anulado">ANULADO · ${esc(d.voidReason)}</div>` : ""}<hr>
@@ -7404,10 +7440,37 @@ printDocument = function(id) {
       <tr><td>CAE</td><td class="r">${d.cae ? esc(d.cae) : "Comprobante interno"}</td></tr></table><hr>
     <div class="c gracias">${d.type === "deposit_receipt" ? "Recibo de seña: se descuenta del comprobante final." : "¡Gracias por elegirnos!"}</div>
     <div class="c sm mut">Soporte: ${VB_WEB}</div></div>`;
-  vbAbrir(docLabel(d), cuerpo, { ancho: 480, papel: true, wa: isPortalUser() || UI.preview ? "" : waRecibo(id, true) });
+  return cuerpo;
+}
+printDocument = function(id) {
+  const d = db.get("documents", id);
+  vbAbrir(docLabel(d), docCuerpo(id), { ancho: 480, papel: true, wa: isPortalUser() || UI.preview ? "" : waRecibo(id, true) });
   audit("PRINT", "documents", id, null, { label: docLabel(d) });
   save();
 };
+function verRecibo(id) {
+  const d = db.get("documents", id), interno = !isPortalUser() && !UI.preview, wa = interno && waRecibo(id, true), corrige = interno && can("billing.manage") && d.status === "issued" && ["receipt", "deposit_receipt"].includes(d.type);
+  openModal(
+    esc(docLabel(d)),
+    `<div class="ver-doc"><iframe title="${esc(docLabel(d))}" srcdoc="${esc(`<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><style>${VB_CSS}body{background:#fff}</style></head><body>${docCuerpo(id)}</body></html>`)}" onload="this.style.height=this.contentDocument.documentElement.scrollHeight+'px'"></iframe></div>`,
+    { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Cerrar", "modal-close", { tone: "ghost" })}${corrige ? btn("Corregir mes o fecha", "doc-corregir", { data: { id } }) : ""}${interno ? btn("Enviar imagen", "recibo-enviar", { ic: "send", data: { id } }) : ""}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}WhatsApp</a>` : ""}${btn("Imprimir o PDF", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` }
+  );
+}
+Object.assign(A, {
+  "doc-ver": (el) => verRecibo(el.dataset.id),
+  "doc-corregir": (el) => {
+    const d = db.get("documents", el.dataset.id);
+    openModal(
+      `Corregir ${esc(docLabel(d))}`,
+      `<p class="small muted mb">Cambia lo que dice el recibo. El número, el importe y el día en que lo emitiste quedan igual, y el cambio queda en la auditoría.</p><div class="fgrid">${field("Mes que paga", `<input class="in" type="month" name="periodo" value="${esc(d.periodo || "")}">`)}${field("Día del pago", `<input class="in" type="date" name="paidAt" max="${todayISO()}" value="${esc(pagadoEl(d).slice(0, 10))}">`)}</div>`,
+      { submitLabel: "Guardar", submit: (f) => {
+        corregirRecibo(d.id, formData(f));
+        setTimeout(() => verRecibo(d.id), 60);
+        return "Recibo corregido";
+      } }
+    );
+  }
+});
 function waRecibo(id, callado) {
   const d = db.get("documents", id), c = d.clientId && db.get("clients", d.clientId), tel = telWa(c == null ? void 0 : c.phone);
   if (!tel) {
@@ -7416,7 +7479,7 @@ function waRecibo(id, callado) {
   }
   return waLink(tel, `Hola! Te pasamos tu comprobante de ${vbEmpresa()}.
 
-${docLabel(d)} · ${fmt.date(d.issuedAt)}
+${docLabel(d)}${d.periodo ? " · " + mesTxt(d.periodo) : ""} · ${fmt.date(pagadoEl(d))}
 ${d.items.map((i) => `${i.desc}: ${fmt.money(r2(i.qty * i.price), true)}`).join("\n")}
 Total: ${fmt.money(d.total, true)}
 
@@ -7425,13 +7488,13 @@ También lo tenés en tu portal: https://vincularbusiness.com.ar/portal/
 }
 function reciboListo(id) {
   const d = db.get("documents", id), wa = waRecibo(id, true);
-  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Avisar por WhatsApp</a>` : ""}${btn("Enviar recibo", "recibo-enviar", { ic: "send", data: { id } })}${btn("Imprimir", "doc-print", { tone: "primary", ic: "print", data: { id } })}</div>` });
+  openModal("Recibo listo", `<p style="font-size:16px"><b>${esc(docLabel(d))}</b></p><p class="muted">${esc(d.customerName)} · ${fmt.money(d.total, true)}</p>`, { footer: `<div class="modal-f" style="flex-wrap:wrap">${btn("Listo", "modal-close", { tone: "ghost" })}${wa ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa)}">${icon("wa")}Avisar por WhatsApp</a>` : ""}${btn("Enviar recibo", "recibo-enviar", { ic: "send", data: { id } })}${btn("Ver recibo", "doc-ver", { tone: "primary", ic: "eye", data: { id } })}</div>` });
 }
 function viewRecibos() {
-  const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt)), mes = L.filter((d) => d.status !== "voided" && d.issuedAt.slice(0, 7) === monthKey());
+  const L = [...S.documents].filter((d) => d.type !== "ticket" || d.clientId).sort((a, b) => pagadoEl(b).localeCompare(pagadoEl(a)) || b.number - a.number), mes = L.filter((d) => d.status !== "voided" && pagadoEl(d).slice(0, 7) === monthKey());
   const medio = (d) => [...new Set(S.movements.filter((m) => m.documentId === d.id && !m.reversesId).map((m) => METHODS[m.method]))].join(" y ") || "—";
-  return ph("Recibos", "Recibos", "Imprimí o mandá por WhatsApp cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") + `<div class="grid g4 mb">${kpi("Comprobantes del mes", mes.length)}${kpi("Total del mes", fmt.money(mes.reduce((a, d) => a + (d.type === "credit_note" ? -d.total : d.total), 0)))}${kpi("Anulados", L.filter((d) => d.status === "voided").length)}${kpi("Emitidos en total", L.length)}</div>
-  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${fmt.date(d.issuedAt)}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Imprimir", "doc-print", { sm: true, ic: "print", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""} ${d.status !== "voided" && can("pos.void") ? btn("Anular", "doc-void", { sm: true, tone: "ghost", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
+  return ph("Recibos", "Recibos", "Mirá, imprimí o mandá cualquier comprobante.", can("billing.manage") ? btn("Registrar cobro", "cobrar", { tone: "primary", ic: "plus" }) : "") + `<div class="grid g4 mb">${kpi("Comprobantes del mes", mes.length)}${kpi("Total del mes", fmt.money(mes.reduce((a, d) => a + (d.type === "credit_note" ? -d.total : d.total), 0)))}${kpi("Anulados", L.filter((d) => d.status === "voided").length)}${kpi("Emitidos en total", L.length)}</div>
+  <div class="card">${L.length ? '<div class="vbt-bar"><input class="in" data-filtra="#rec-tabla tbody tr" placeholder="Buscar por cliente o número" aria-label="Buscar recibos"></div>' : ""}<div class="tw"><table id="rec-tabla"><thead><tr><th>Comprobante</th><th>Cliente</th><th>Mes que paga</th><th>Fecha de pago</th><th>Medio</th><th class="right">Importe</th><th>Estado</th><th></th></tr></thead><tbody>${L.map((d) => `<tr><td class="nowrap"><span class="t">${esc(docLabel(d))}</span></td><td>${esc(d.customerName)}</td><td class="nowrap">${esc(mesTxt(d.periodo)) || "—"}</td><td class="nowrap">${fmt.date(pagadoEl(d))}</td><td>${esc(medio(d))}</td><td class="right num"><span class="t">${fmt.money(d.total, true)}</span></td><td>${d.status === "voided" ? pill("crit", "Anulado") : pill("ok", "Emitido")}</td><td class="right nowrap">${btn("Ver", "doc-ver", { sm: true, ic: "eye", data: { id: d.id } })} ${waRecibo(d.id, true) ? btn("WhatsApp", "doc-wa", { sm: true, tone: "wa", ic: "wa", data: { id: d.id } }) : ""} ${d.status !== "voided" && can("pos.void") ? btn("Anular", "doc-void", { sm: true, tone: "ghost", data: { id: d.id } }) : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">Todavía no hay recibos. Se crean al registrar un cobro con la caja abierta.</td></tr>'}</tbody></table></div></div>`;
 }
 function printClientFicha(id) {
   const c = db.get("clients", id), s = activeSub(id), p = s ? planOf(s) : null;
@@ -7716,7 +7779,7 @@ async function guardarComprobante(intId, file) {
 }
 function reciboCanvas(id) {
   const d = db.get("documents", id), pagos = S.movements.filter((m) => m.documentId === d.id && !m.reversesId), W = 720, P = 48;
-  const filas = [["Fecha", fmt.dt(d.issuedAt)], ["Cliente", d.customerName], ...d.items.map((i) => ["Concepto", i.desc + (i.qty > 1 ? ` × ${i.qty}` : "")]), ["Medio de pago", [...new Set(pagos.map((m) => METHODS[m.method]))].join(" y ") || "—"]];
+  const filas = [[d.paidAt ? "Fecha de pago" : "Fecha", d.paidAt ? fmt.date(d.paidAt) : fmt.dt(d.issuedAt)], ...d.periodo ? [["Mes que paga", mesTxt(d.periodo)]] : [], ["Cliente", d.customerName], ...d.items.map((i) => ["Concepto", i.desc + (i.qty > 1 ? ` × ${i.qty}` : "")]), ["Medio de pago", [...new Set(pagos.map((m) => METHODS[m.method]))].join(" y ") || "—"]];
   const cv = document.createElement("canvas"), g = cv.getContext("2d"), F = (p, w = 400) => {
     g.font = `${w} ${p}px "Segoe UI",Roboto,Arial,sans-serif`;
   };
@@ -7959,7 +8022,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     } catch (e) {
     }
   };
-  const SEC = /vigencia|versiones|visitas|leads|conv|referencia|usuario|huella|entidad|m[eé]todo|excepc|notas|oper[oó]|responsable|[uú]ltimo/i, NAME = /^(cliente|nombre|integrante|contacto|usuario|sistema)$/i;
+  const SEC = /^medio$|vigencia|versiones|visitas|leads|conv|referencia|usuario|huella|entidad|m[eé]todo|excepc|notas|oper[oó]|responsable|[uú]ltimo/i, NAME = /^(cliente|nombre|integrante|contacto|usuario|sistema)$/i;
   const txt = (e) => (e && e.textContent || "").replace(/\s+/g, " ").trim();
   const cv = (td) => {
     if (!td) return "";
@@ -8013,7 +8076,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     cols(tb, []);
     const w = wrapOf(tb), room = w.clientWidth + 2;
     if (!w.clientWidth || tb.scrollWidth <= room || innerWidth <= 600) return [];
-    const C = info_(tb).filter((c) => !c.fixed && c.i > 0), hid = [];
+    const C = info_(tb).filter((c) => !c.fixed && c.i > 0 && !/^(importe|total|monto)$/i.test(c.t)), hid = [];
     for (const c of [...C.filter((c2) => SEC.test(c2.t)).reverse(), ...C.filter((c2) => !SEC.test(c2.t)).reverse()]) {
       if (C.length - hid.length <= 3) break;
       hid.push(c.i);
@@ -8426,7 +8489,7 @@ const AS_EQUIPO = [
   ["crm.write", /^(?:nuevo|agrega(?:r|me)?(?: un)?(?: nuevo)?|carga(?:r|me)?(?: un)?(?: nuevo)?|crea(?:r|me)?(?: un)?(?: nuevo)?) cliente$/, () => ({ m: "Te abrí el formulario de cliente nuevo.", hace: () => A["client-new"]() }), "nuevo cliente"],
   ["tickets.manage", /^(?:nuevo|abri(?:r)?|crea(?:r)?|carga(?:r)?)(?: un)?(?: nuevo)? (?:ticket|pedido)$/, () => ({ m: "Te abrí el ticket nuevo.", hace: () => A["tk-new"]() }), "nuevo ticket"],
   ["crm.read", /\b(?:imprimi|imprimir|imprimime|mostrame|ver)\b.*\b(?:recibo|comprobante|factura)s?(?: (?:de|del|a) (.+))?$/, (x) => {
-    const r = (d, n) => d ? { m: `${docLabel(d)} de ${d.customerName}, por ${fmt.money(d.total, true)}.`, b: [asBt("Imprimir", "doc-print", { id: d.id }), ...waRecibo(d.id, true) ? [asBt("Enviar por WhatsApp", "doc-wa", { id: d.id })] : []] } : { m: `${n} todavía no tiene recibos.`, b: [asIr("Ver recibos", "#/recibos")] };
+    const r = (d, n) => d ? { m: `${docLabel(d)} de ${d.customerName}, por ${fmt.money(d.total, true)}.`, b: [asBt("Ver", "doc-ver", { id: d.id }), ...waRecibo(d.id, true) ? [asBt("Enviar por WhatsApp", "doc-wa", { id: d.id })] : []] } : { m: `${n} todavía no tiene recibos.`, b: [asIr("Ver recibos", "#/recibos")] };
     const ult = (f) => [...S.documents].filter(f).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))[0];
     return x[1] ? asCon(x[1], (c) => r(ult((d) => d.clientId === c.id), nombreDe(c))) : r(ult(() => true), "El portal");
   }, "imprimir el último recibo"],
@@ -8494,7 +8557,7 @@ const AS_CLIENTE = [
   [null, /\b(?:pague|avisar (?:un )?pago|ya pague|transferi)\b/, () => ({ m: "Completá los datos y tocá «Avisar pago».", hace: () => A["portal-pago"]() }), "ya pagué"],
   [null, /\b(?:recibos?|facturas?|comprobantes?)\b/, () => {
     const d = S.documents.filter((d2) => d2.type !== "ticket").sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))[0];
-    return d ? { m: `Tu último comprobante es ${docLabel(d)}, por ${fmt.money(d.total, true)}.`, b: [asBt("Imprimir", "doc-print", { id: d.id }), asBt("Ver todos", "ptab", { id: "pagos" })] } : { m: "Todavía no tenés comprobantes." };
+    return d ? { m: `Tu último comprobante es ${docLabel(d)}, por ${fmt.money(d.total, true)}.`, b: [asBt("Ver", "doc-ver", { id: d.id }), asBt("Ver todos", "ptab", { id: "pagos" })] } : { m: "Todavía no tenés comprobantes." };
   }, "mi último recibo"],
   [null, /\b(?:ayuda|problema|no (?:funciona|anda|puedo|me deja)|error|soporte|reclamo)\b/, (x, txt) => ({ m: "Te abrí el pedido de ayuda con lo que me contaste. Completalo y tocá «Enviar pedido».", hace: () => {
     A["portal-ayuda"]();

@@ -8,15 +8,15 @@
    - Sin señal: Firestore guarda en el equipo (IndexedDB) y sube al reconectar.
    ════════════════════════════════════════════════════════════════════════════ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCIm2QWiHGuMU846qtfoSBdi4j_7tfDedA",
-  authDomain: "rave-holding.firebaseapp.com",
-  projectId: "rave-holding",
-  storageBucket: "rave-holding.firebasestorage.app",
-  messagingSenderId: "770821596165",
-  appId: "1:770821596165:web:bd124af2976ccb9736686c",
+  apiKey: "AIzaSyA_wrhu1tQfJ1YLPUQW02CRow_W_a2Z48A",
+  authDomain: "vincular-business-5279e.firebaseapp.com",
+  projectId: "vincular-business-5279e",
+  storageBucket: "vincular-business-5279e.firebasestorage.app",
+  messagingSenderId: "545253967176",
+  appId: "1:545253967176:web:c961bf06cb74a2da459f7d",
 };
 /* Administradores raíz (también figuran en firestore.rules): pueden inicializar el sistema. */
-const SUPERADMINS = ["vincularbusiness@gmail.com", "raveholding@gmail.com"];
+const SUPERADMINS = ["vincularbusiness@gmail.com"];
 const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate"];
 const PORTAL_READ = ["clients", "subscriptions", "contracts", "contractVersions", "documents", "resources", "tickets", "ticketMessages"];
 const PORTAL_WRITE = ["tickets", "ticketMessages", "notifications"];
