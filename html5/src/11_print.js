@@ -4,7 +4,7 @@
    Ticket / comprobante (80 mm), ficha de cliente (A4), contrato de servicio (A4)
    y tarjetas de los dueños (85 × 55 mm). Todos comparten encabezado, logo y pie.
    ════════════════════════════════════════════════════════════════════════════ */
-const VB_LOGO = (fondo = "#0b0b0c", v = "#ffffff") => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" rx="14" fill="${fondo}"/><g transform="translate(9,16) scale(.36)"><path d="M8 20 L38 80 L68 20" fill="none" stroke="${v}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><g fill="none" stroke="#FF7A1A" stroke-width="9" stroke-linecap="round"><path d="M82 18a22 22 0 0 1 0 26"/><path d="M97 7a40 40 0 0 1 0 48"/></g></g></svg>`;
+const VB_LOGO = (fondo = "#0b0b0c", v = "#ffffff") => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" rx="14" fill="${fondo}"/><g transform="translate(5.53 7.07) scale(.2667)"><path d="M38 62L76 140L114 62" fill="none" stroke="${v}" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><g fill="none" stroke="#FF7A1A" stroke-width="12" stroke-linecap="round"><path d="M134.41 55.55A45 45 0 0 1 134.41 108.45"/><path d="M152.20 42.62A67 67 0 0 1 152.20 121.38"/></g></g></svg>`;
 const VB_WEB = "vincularbusiness.com.ar";
 
 const VB_CSS = `
