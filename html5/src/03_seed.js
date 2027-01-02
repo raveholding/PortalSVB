@@ -120,7 +120,7 @@ function blankState({ company, cuit, ownerName, ownerEmail }) {
   s.settings = { ...s.settings, company: company || "Mi empresa", cuit: cuit || "", simulate: false };
   s.users = [{ id: "u1", name: ownerName, email: ownerEmail, role: "owner", clientId: null, overrides: {}, active: true }];
   s.employees = [{ id: "e1", userId: "u1", name: ownerName, position: "Dueño", staffType: "partner", hireDate: todayISO(), salary: null, schemeId: null, active: true }];
-  for (const k of ["clients", "interactions", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alerts", "sessions", "documents", "movements", "goals", "commissions", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate", "audit"]) s[k] = [];
+  for (const k of ["clients", "interactions", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alerts", "sessions", "documents", "movements", "goals", "commissions", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate", "recordatorios", "audit"]) s[k] = [];
   s.sites = [{ id: "site1", name: "Sitio corporativo", domain: "", provider: "GitHub Pages" }];
   s.metrics = {}; s.samples = {}; s.seq = {};
   return s;

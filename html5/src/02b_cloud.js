@@ -17,7 +17,7 @@ const FIREBASE_CONFIG = {
 };
 /* Administradores raíz (también figuran en firestore.rules): pueden inicializar el sistema. */
 const SUPERADMINS = ["vincularbusiness@gmail.com"];
-const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate"];
+const SYNC_COLS = ["users", "clients", "interactions", "plans", "subscriptions", "subChanges", "contracts", "contractVersions", "resources", "alertRules", "alerts", "registers", "sessions", "documents", "movements", "schemes", "employees", "goals", "commissions", "sites", "pages", "pageVersions", "deployments", "leads", "tickets", "ticketMessages", "notifications", "clientPrivate", "recordatorios"];
 const PORTAL_READ = ["clients", "subscriptions", "contracts", "contractVersions", "documents", "resources", "tickets", "ticketMessages"];
 const PORTAL_WRITE = ["tickets", "ticketMessages", "notifications"];
 const LOCAL_FIELDS = { resources: ["lastBeat", "fails"] };
