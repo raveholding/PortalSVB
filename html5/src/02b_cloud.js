@@ -288,14 +288,14 @@ async function cloudPush(force = false) {
       for (const em of Object.keys(Cloud.membersLast)) if (!cur[em]) { delete Cloud.membersLast[em]; ops.push(["del", fs.doc(Cloud.db, "svb_members", em)]); }
     }
     for (const e of S.audit) if (!Cloud.auditSent.has(e.hash)) { Cloud.auditSent.add(e.hash); ops.push(["set", fs.doc(Cloud.db, "svb_audit", e.hash.slice(0, 40)), JSON.parse(JSON.stringify(e))]); }
-    if (!ops.length) { setSync("ok"); return; }
+    if (!ops.length) { setSync("ok"); publicarPlanes(); return; }
     setSync("sync");
     for (let i = 0; i < ops.length; i += 400) {
       const b = fs.writeBatch(Cloud.db);
       for (const [k, ref, data] of ops.slice(i, i + 400)) k === "set" ? b.set(ref, data) : b.delete(ref);
       await b.commit();
     }
-    setSync("ok");
+    setSync("ok"); publicarPlanes();
   } catch (e) {
     console.error("Error al guardar en la nube", e);
     setSync("err", e.code === "permission-denied" ? "Sin permiso para guardar ese cambio en la nube" : e.message);
@@ -303,6 +303,30 @@ async function cloudPush(force = false) {
     Cloud.pushing = false;
     if (Cloud.again) { Cloud.again = false; cloudSchedule(); }
   }
+}
+/* ───── plan de cada cliente para su sistema ─────
+   Los sistemas marcados con "plan" en monitor/sistemas.json prenden y apagan sus módulos leyendo svb_planes/<cliente>. El documento es público:
+   lleva sólo el plan, los módulos a elección y las funciones sumadas aparte. Nunca nombre, precio ni vencimiento. Va aparte del resto:
+   si falla no frena el guardado. Sin plan vigente no se toca: la falta de pago no apaga nada. */
+const conPlanAuto = (cid) => SISTEMAS_VB.some((x) => x.plan && x.cliente === cid);
+function planParaSistema(c) {
+  const s = activeSub(c.id), p = planOf(s); if (!p || !["BASE", "CRECER", "PRO", "TOTAL"].includes(p.code)) return null;
+  const fx = Object.entries(c.fx || {}).filter(([, v]) => v === "on").map(([k]) => k).sort();
+  return { plan: p.code, mods: MOD_MAX[p.code] ? (s.modulos || []).slice(0, MOD_MAX[p.code]).sort().join(",") : "", fx: fx.join(",") };
+}
+async function publicarPlanes() {
+  if (!Cloud.ready || !Cloud.staff || Cloud.planesOcupado) return; Cloud.planesOcupado = true;
+  const { fs } = Cloud.fb, M = Cloud.planes || (Cloud.planes = {});
+  try {
+    for (const c of S.clients.filter((x) => conPlanAuto(x.id))) {
+      const d = planParaSistema(c); if (!d) continue; const j = JSON.stringify(d); if (M[c.id] === j) continue;
+      const ref = fs.doc(Cloud.db, "svb_planes", c.id);
+      if (!(c.id in M)) { const a = await fs.getDoc(ref), v = a.exists() ? a.data() : {}; if (JSON.stringify({ plan: v.plan, mods: v.mods, fx: v.fx }) === j) { M[c.id] = j; continue; } }
+      await fs.setDoc(ref, { ...d, at: Date.now() }); M[c.id] = j;
+    }
+    Cloud.planesErr = "";
+  } catch (e) { if (!Cloud.planesErr) toast("El plan quedó guardado, pero todavía no llega al sistema del cliente", "warn"); Cloud.planesErr = e.code || e.message; console.warn("planes", e.message); }
+  finally { Cloud.planesOcupado = false; }
 }
 function setSync(st, msg = "") {
   const prev = Cloud.status; Cloud.status = st;

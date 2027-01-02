@@ -31,6 +31,17 @@ service cloud.firestore {
       allow write: if staff();
     }
 
+    // Plan de cada cliente para que su sistema prenda o apague módulos. Público con su id (sin nombre, precio ni vencimiento); no se puede listar.
+    match /svb_planes/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if staff() && request.resource.data.keys().hasOnly(['plan', 'mods', 'fx', 'at'])
+        && request.resource.data.plan in ['BASE', 'CRECER', 'PRO', 'TOTAL']
+        && request.resource.data.mods is string && request.resource.data.mods.size() <= 120
+        && request.resource.data.fx is string && request.resource.data.fx.size() <= 400;
+      allow delete: if manager();
+    }
+
     // Auditoría: sólo se agregan eventos, nunca se modifican ni borran
     match /svb_audit/{id} {
       allow read: if staff();

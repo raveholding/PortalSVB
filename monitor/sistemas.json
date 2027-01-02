@@ -10,7 +10,7 @@
   {"nombre": "Bacano", "url": "https://raveholding.github.io/Bacano/", "grupo": "cliente", "cliente": "c-bacano", "ver": "Sistema de la barbería"},
   {"nombre": "Di Parma Pizzería", "url": "https://raveholding.github.io/DIPARMAPizzeria/", "grupo": "cliente", "cliente": "c-diparma", "ver": "Sistema en demo"},
   {"nombre": "Repuestos T", "url": "https://raveholding.github.io/RepuestosT/", "grupo": "cliente", "cliente": "c-repuestost", "ver": "Tienda y sistema"},
-  {"nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema"},
+  {"nombre": "Membranas Salta", "url": "https://raveholding.github.io/MembranasSalta/", "grupo": "cliente", "cliente": "c-membranassalta", "ver": "Tienda y sistema", "plan": true},
   {"nombre": "Hashishi Grow Labs", "url": "https://raveholding.github.io/Hashishi.Grow/", "grupo": "cliente", "cliente": "c-hashishi", "ver": "Sistema de cultivo"},
   {"nombre": "Movimiento Inteligente", "url": "https://raveholding.github.io/MovimientoInteligenteNC/", "grupo": "cliente", "cliente": "c-movimientointeligente", "ver": "Sistema de entrenamiento"},
   {"nombre": "Nube Medicinal Terps", "url": "https://yhxeznyqkfmczpkjwgep.supabase.co", "grupo": "cliente", "tipo": "nube", "cliente": "c-medicinalterps", "ver": "Base de datos en la nube"},
